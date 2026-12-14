@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Notewheel: your tools, at the tip</title>
+<meta name="description" content="Notewheel is a note app for iPad that brings the tools to the pencil tip.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FBF8F2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141416" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="Notewheel: your tools, at the tip">
+<meta property="og:description" content="A note app for iPad that brings the tools to the pencil tip.">
+<meta property="og:image" content="assets/icon-512.png">
+<link rel="icon" type="image/png" href="assets/favicon-64.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="css/glass.css" onerror="this.remove()">
+<link rel="stylesheet" href="css/site.css">
+<script src="js/corners.js" onerror="this.remove()"></script>
+<script src="js/site.js"></script>
+</head>
+<body class="home">
+<canvas id="paper" role="img" aria-label="Dotted paper holding Notewheel's name and headline. The full-screen button opens it to draw on."></canvas>
+<canvas id="ink-live" aria-hidden="true"></canvas>
+<canvas id="live" aria-hidden="true"></canvas>
+<canvas id="glass-overlay" aria-hidden="true"></canvas>
+
+<div class="page">
+  <div id="hero">
+    <h1 class="sr-only">Notewheel. Your tools, at the tip.</h1>
+    <p class="sr-only">Notewheel brings the tools to the pencil tip.</p>
+  </div>
+  <main id="sheet" class="sheet" data-corner data-corner-shadow="var(--sheet-drop)">
+    <div class="sheet-head">
+      <h2>Built around the pencil tip.</h2>
+      <p>A note app for iPad. The tools come to you, so your hand stays on the page.</p>
+    </div>
+<div class="features"><div class="rows">
+<article class="row"><div class="pic" data-corner><img src="assets/features/wheel.png" alt="A sketch of the tool wheel: pens, a highlighter and an eraser in the inner ring, colors in the outer ring." loading="lazy" decoding="async"></div><div><h3>The tool wheel, at the tip</h3><p>Squeeze or hold, and rings of tools and colors open around the nib. Slide to one and keep writing. Squeeze and hold, and you borrow the eraser till you let go.</p></div></article>
+<article class="row"><div class="pic" data-corner><img src="assets/features/shapes.png" alt="A sketch of a triangle on a square, their shared edge marked with gold dots, and a circle." loading="lazy" decoding="async"></div><div><h3>Hold to perfect</h3><p>Draw a rough shape and hold still. It snaps into a clean line, circle or triangle. Snapped lines join at their ends and move together.</p></div></article>
+<article class="row"><div class="pic" data-corner><img src="assets/features/ruler.png" alt="A sketch of a ruler tilted at 12 degrees, a line drawn along its edge." loading="lazy" decoding="async"></div><div><h3>Rulers that chain</h3><p>Lay rulers end to end, and one stroke runs along all of them.</p></div></article>
+<article class="row"><div class="pic" data-corner><img src="assets/features/recording.png" alt="A sketch of a recording bar: a play button, the time and a stop button." loading="lazy" decoding="async"></div><div><h3>Write while it records</h3><p>Record a lecture as you take notes, and play it back beside your writing.</p></div></article>
+<article class="row"><div class="pic" data-corner><img src="assets/features/calculator.png" alt="A sketch of a calculator." loading="lazy" decoding="async"></div><div><h3>A calculator in every note</h3><p>Work out a sum without leaving the page.</p></div></article>
+<article class="row"><div class="pic" data-corner><img src="assets/features/folders.png" alt="A sketch of folders in a library." loading="lazy" decoding="async"></div><div><h3>Folders, tags and stickers</h3><p>Sort notes into folders, tag them across subjects, and decorate a page with stickers.</p></div></article>
+<article class="row"><div class="pic" data-corner><img src="assets/features/link.png" alt="A sketch of a link card with a picture and a title." loading="lazy" decoding="async"></div><div><h3>Link cards</h3><p>Paste a link, and it lands as a card with its title and picture.</p></div></article>
+<article class="row"><div class="pic" data-corner><img src="assets/features/utilities.png" alt="A sketch of the utilities pill: scan, files, text and export." loading="lazy" decoding="async"></div><div><h3>Utilities at hand</h3><p>Scan a page, bring in a file, add typed text or export, from one pill at the side.</p></div></article>
+</div></div>
+    <section class="get" aria-labelledby="get-title">
+      <h2 id="get-title">Get Notewheel</h2>
+      <p>For iPad. Now in beta.</p>
+      <a class="button" data-corner href="downloads/">See downloads</a>
+    </section>
+    <footer class="footer">
+      <a href="privacy/">Privacy</a>
+      <a href="mailto:support@notewheel.app">Support</a>
+      <span>&copy; 2026 Notewheel</span>
+    </footer>
+  </main>
+</div>
+
+<div id="chrome">
+  <header class="nav">
+    <a class="logo" href="./" data-home aria-label="Notewheel, home"><img class="wordmark" src="assets/wordmark.svg" alt="" width="124" height="30"><img class="app-icon" data-corner src="assets/icon-256.png" alt="" width="34" height="34"></a>
+    <nav class="tabs glass" aria-label="Site">
+      <a data-corner href="./" data-home aria-current="page">Home</a>
+      <a data-corner href="downloads/">Downloads</a>
+      <a data-corner href="guides/">Guides</a>
+      <a data-corner href="about/">About</a>
+    </nav>
+  </header>
+  <button class="fs-btn glass" id="fs-btn" type="button" aria-label="Open the paper full screen to try it" data-glyph="expand"></button>
+</div>
+
+<script src="js/tool-art.js"></script>
+<script src="js/paper.js"></script>
+<script src="js/playground.js"></script>
+<script src="js/glass.js" onerror="this.remove()"></script>
+</body>
+</html>

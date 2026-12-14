@@ -1,0 +1,151 @@
+/*
+ * Notewheel Liquid Glass: the CSS half of glass.js (read its header for the contract).
+ * Every knob is a custom property; set them on :root, on a group, or on one .glass to override.
+ * App numbers: floating pill outline 8% black, shadow 0.15 / radius 8 / y 2, height 44;
+ * callout card (.glass-card) corner 34, outline 10%, shadow 0.18 / 16 / 6.
+ * Shadow radius is the app's (CALayer) radius; the CSS blur is --glass-shadow-blur × it. The pill's
+ * shadow opacity is matched to the recording of the app's pill on its paper (fainter than 0.15 reads).
+ */
+:root {
+  /* Measured from the app's glass on its paper (2x screenshots, 2026-12): frosted, not clear. */
+  --glass-blur: 4.5;                   /* px, the gaussian's sigma: paper and ink under the glass */
+  --glass-tint: rgba(255, 255, 255, 0.2);
+  --glass-outline: rgba(0, 0, 0, 0.26); /* the hairline just outside the edge (along the sides) */
+  --glass-outline-width: 0.5;          /* CSS px, at least one device pixel */
+  --glass-rim: 0.8;                    /* the white sheen along the top */
+  --glass-rim-back: 0.72;              /* … and along the bottom */
+  --glass-rim-width: 1.5;              /* CSS px */
+  --glass-rim-color: 255, 255, 255;
+  --glass-glow: 0.45;                  /* the soft glow under the top sheen … */
+  --glass-glow-width: 5;               /* px */
+  --glass-glow-back: 0.5;              /* … and the broader one over the bottom sheen */
+  --glass-glow-width-back: 10;
+  --glass-press-light: 0.92;           /* a touch lights the glass this far toward white */
+  --glass-press-rgb: 255, 255, 255;
+  --glass-shadow-rgb: 0, 0, 0;
+  --glass-shadow-opacity: 0.07;        /* the recording's pill: faint, soft, mostly below (app: 0.15) */
+  --glass-shadow-radius: 8;
+  --glass-shadow-y: 3;
+  --glass-shadow-blur: 2;              /* CSS blur = radius × this */
+  --glass-bezel: auto;                 /* px; auto = 27% of the short side, 4 to 14 px */
+  --glass-refraction: 0.45;            /* rim displacement, × the bezel (subtle: the frost blurs it) */
+  --glass-magnify: 1.02;
+  --glass-edge-shade: 0;               /* the bezel darkens (dark mode: < 0 lightens) toward the rim */
+  --glass-frost-blur: 9px;             /* over content that covers the paper (the sheet) */
+  --glass-frost-saturate: 1.6;
+  --glass-frost-fill: rgba(255, 255, 255, 0.30);
+  --glass-overlay-z: 1;
+}
+:root[data-theme="dark"] {
+  --glass-tint: rgba(58, 58, 62, 0.22);
+  --glass-outline: rgba(0, 0, 0, 0.55);
+  --glass-rim: 0.42;
+  --glass-rim-back: 0.34;
+  --glass-glow: 0.07;
+  --glass-glow-back: 0.06;
+  --glass-press-light: 0.16;
+  --glass-shadow-opacity: 0.32;
+  --glass-frost-fill: rgba(40, 40, 44, 0.42);
+  --glass-edge-shade: -0.03;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --glass-tint: rgba(58, 58, 62, 0.22);
+    --glass-outline: rgba(0, 0, 0, 0.55);
+    --glass-rim: 0.42;
+    --glass-rim-back: 0.34;
+    --glass-glow: 0.07;
+  --glass-glow-back: 0.06;
+    --glass-press-light: 0.16;
+    --glass-shadow-opacity: 0.32;
+    --glass-frost-fill: rgba(40, 40, 44, 0.42);
+    --glass-edge-shade: -0.03;
+  }
+}
+
+/* The callout card's numbers. */
+.glass.glass-card {
+  border-radius: 34px;
+  --glass-outline: rgba(0, 0, 0, 0.24);
+  --glass-shadow-opacity: 0.18;
+  --glass-shadow-radius: 16;
+  --glass-shadow-y: 6;
+}
+:root[data-theme="dark"] .glass.glass-card { --glass-outline: rgba(0, 0, 0, 0.6); --glass-shadow-opacity: 0.36; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .glass.glass-card { --glass-outline: rgba(0, 0, 0, 0.6); --glass-shadow-opacity: 0.36; }
+}
+
+/* The overlay canvas: above the paper, below the sheet and everything else. */
+#glass-overlay {
+  position: fixed;
+  left: 0; top: 0;
+  width: 100%; height: 100%;
+  z-index: var(--glass-overlay-z);
+  pointer-events: none;
+  display: block;
+}
+
+/* A glass element. It must be positioned (fixed) by the page. isolation keeps .glass-fx (z-index
+   -1) above the element's background and under its children, without cutting the frost's backdrop. */
+.glass {
+  isolation: isolate;
+  background: transparent;
+  -webkit-tap-highlight-color: transparent;
+}
+.glass.glass-hidden { pointer-events: none; }
+/* While glass fades in or out (glass.js sets .glass-fading), its content fades with it. */
+.glass.glass-fading > :not(.glass-fx) { opacity: var(--glass-a, 1); }
+
+.glass-fx {
+  position: absolute;
+  left: 0; top: 0; right: 0; bottom: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  overflow: visible;
+}
+/* The shadow: glass.js sizes this box a little inside the glass and clips it to everything outside
+   the glass's continuous outline; a touch strengthens it (--glass-shadow-k). */
+.glass-shadow {
+  position: absolute;
+  left: 0; top: 0; width: 100%; height: 100%;
+  pointer-events: none;
+  box-shadow:
+    0 calc(var(--glass-shadow-y) * 1px) calc(var(--glass-shadow-radius) * var(--glass-shadow-blur) * 1px) var(--glass-shadow-spread, 0px)
+    rgba(var(--glass-shadow-rgb), calc(var(--glass-shadow-opacity) * var(--glass-a, 1) * var(--glass-shadow-k, 1)));
+}
+.glass[data-glass-notch] > .glass-fx > .glass-shadow { display: none; }   /* drawn in its skin */
+.glass-frost {
+  position: absolute;
+  left: 0; top: 0;
+  display: none;
+  pointer-events: none;
+  transform-origin: 0 0;
+  opacity: var(--glass-a, 1);
+  background: var(--glass-frost-fill);
+  -webkit-backdrop-filter: blur(var(--glass-frost-blur)) saturate(var(--glass-frost-saturate));
+  backdrop-filter: blur(var(--glass-frost-blur)) saturate(var(--glass-frost-saturate));
+}
+.glass-skin {
+  position: absolute;
+  pointer-events: none;
+  opacity: var(--glass-a, 1);
+}
+
+/* Before glass.js runs, and with no JS at all: plain frosted glass. */
+.glass:not(.glass-on) {
+  -webkit-backdrop-filter: blur(var(--glass-frost-blur)) saturate(var(--glass-frost-saturate));
+  backdrop-filter: blur(var(--glass-frost-blur)) saturate(var(--glass-frost-saturate));
+  background: var(--glass-frost-fill);
+  box-shadow:
+    inset 0 0 0 0.5px var(--glass-outline),
+    0 calc(var(--glass-shadow-y) * 1px) calc(var(--glass-shadow-radius) * 2px)
+    rgba(var(--glass-shadow-rgb), var(--glass-shadow-opacity));
+}
+
+/* Reduce Transparency: a denser frost (glass.js also switches to the fallback). */
+@media (prefers-reduced-transparency: reduce) {
+  :root { --glass-frost-fill: rgba(250, 250, 250, 0.82); }
+  :root[data-theme="dark"] { --glass-frost-fill: rgba(36, 36, 38, 0.86); }
+}
