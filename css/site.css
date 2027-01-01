@@ -250,6 +250,7 @@ body.plain .page { padding: 104px 24px 0; }
 .plain .lede { margin: 14px auto 0; max-width: 32em; text-align: center; font-size: clamp(17px, 1.6vw, 21px); color: var(--text-2); }
 .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 56px; }
 @media (max-width: 859px) { .cards { grid-template-columns: 1fr; } }
+.cards.one { grid-template-columns: minmax(0, 460px); justify-content: center; }
 .card {
   background: var(--fill-2); border-radius: 28px; padding: 28px;
   display: flex; flex-direction: column; gap: 10px; min-height: 220px;
@@ -285,6 +286,11 @@ body.plain .page { padding: 104px 24px 0; }
 .guide .badge { align-self: flex-start; margin-top: 6px; }
 .about { max-width: 640px; margin: 48px auto 0; font-size: 19px; }
 .about p { margin: 0 0 1em; }
+.policy { max-width: 680px; margin: 48px auto 0; }
+.policy h2 { margin: 2em 0 0.5em; font-size: 24px; line-height: 1.2; letter-spacing: -0.02em; font-weight: 600; text-align: left; }
+.policy p, .policy ul { margin: 0 0 1em; }
+.policy ul { padding-left: 1.2em; }
+.policy li { margin: 0 0 0.5em; }
 
 
 /* ---------- The playground's chrome ---------- */

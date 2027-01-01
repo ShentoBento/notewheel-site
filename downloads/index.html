@@ -2,10 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Get Notewheel</title>
-<meta name="description" content="Download Notewheel for iPad.">
+<meta name="description" content="Join the Notewheel beta on iPad.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" type="image/png" href="../assets/favicon-64.png">
 <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
@@ -20,26 +19,16 @@
 <div class="page">
   <main id="main">
     <h1>Get Notewheel</h1>
-    <p class="lede">Notewheel is in beta on iPad. Other platforms are on the way.</p>
-    <div class="cards">
+    <p class="lede">Notewheel is in beta on iPad.</p>
+    <div class="cards one">
       <section class="card" data-corner>
-        <h2>iPad</h2>
-        <p>Notewheel is in beta.</p>
+        <h2>Join the beta</h2>
+        <p>Fill out a short form, and it gives you the link to install Notewheel. You need an iPad with iPadOS 18 or later.</p>
         <div class="store">
-          <a class="store-btn" data-corner id="app-store" href="https://notewheel.app">View on the App Store</a>
-          <div class="qr" data-corner id="app-store-qr" data-qr="https://notewheel.app" data-qr-label="QR code for Notewheel on the App Store"></div>
+          <a class="store-btn" data-corner href="https://forms.gle/JRx1Uc7jgsbWBPpU8">Join the beta</a>
+          <div class="qr" data-corner data-qr="https://forms.gle/JRx1Uc7jgsbWBPpU8" data-qr-label="QR code for the Notewheel beta form"></div>
         </div>
-        <p class="note">Scan the code with your iPad's camera, or tap the button on your iPad.</p>
-      </section>
-      <section class="card soon" data-corner aria-disabled="true">
-        <h2>Android</h2>
-        <p>Notewheel on Google Play.</p>
-        <span class="badge" data-corner>Coming soon</span>
-      </section>
-      <section class="card soon" data-corner aria-disabled="true">
-        <h2>Windows</h2>
-        <p>Notewheel for Windows tablets and pen computers.</p>
-        <span class="badge" data-corner>Coming soon</span>
+        <p class="note">Not on your iPad? Scan the code with its camera.</p>
       </section>
     </div>
   </main>
@@ -61,12 +50,6 @@
     </nav>
   </header>
 </div>
-<script>
-// The App Store link, in one place: the button and the QR code both read it.
-const APP_STORE_URL = 'https://notewheel.app';
-document.getElementById('app-store').href = APP_STORE_URL;
-document.getElementById('app-store-qr').setAttribute('data-qr', APP_STORE_URL);
-</script>
 <script src="../js/qr.js"></script>
 <script src="../js/glass.js" onerror="this.remove()"></script>
 </body>
