@@ -70,17 +70,17 @@ scenes.toolbar = {
   build(s) { s.bar = new S.Bar(s.world, { host: { ...S.host(s.world, 0.84, 118), lift: on => { s.world.style.transition = 'translate .34s ' + D.spring(0.34, 0.9).easing; s.world.style.translate = `0 ${on ? -128 : 0}px`; } } }); now(s.bar.pill, { x: 104, y: 121, w: 352, h: 44, s: 0.9, o: 0 }); },
   async step(s, i, from) {
     const at = { ...BARS[i], x: 280, y: 143 };
-    if (from < 0) { put(s.bar.pill, { s: 1, o: 1 }, { spring: [0.4, 0.8] }); await s.wait(620); s.bar.to(at, { drawer: 900 }); } else s.bar.to(at);
+    if (from < 0) { put(s.bar.pill, { s: 1, o: 1 }, { spring: [0.4, 0.8] }); await s.wait(300); s.bar.to(at, { drawer: 420 }); } else s.bar.to(at);
   },
 };
 
 // ---------- The layout, five ways ----------
-const SW = 760, SH = 540;
+const SW = 760, SH = 529;
 const util = ['camera', 'clip', 'text', 'share', 'mic', 'gear'];
 scenes.layouts = {
-  h: 400, cls: 'cool', label: 'A note whose toolbar, tabs and buttons move to other edges of the screen.', steps: ['Tools along the top', 'Tools at the bottom', 'Tools at your side', 'Tabs on top, tools below', 'Tabs on top, tools on the right'],
+  h: 400, cls: 'cool', label: 'A note whose toolbar, tabs and buttons move to other edges of the screen.', steps: ['Toolbar on top', 'Toolbar at the bottom', 'Toolbar on the left', 'Tabs on top, toolbar at the bottom', 'Tabs on top, toolbar on the right'],
   build(s) {
-    const pad = el('sc-pad'), scr = s.scr = el('sc-scr'); S.plate(pad, 26, 'dark'); s.world.append(pad); const cut = el('sc-cut'); S.round(cut, 18); pad.append(cut); cut.append(scr);
+    const pad = el('sc-pad'), scr = s.scr = el('sc-scr'); s.world.append(pad); const cut = el('sc-cut'); S.round(cut, 7); pad.append(cut); cut.append(scr);
     const pg = S.page('sound'); pg.className = 'pg desk'; scr.append(pg);
     const pill = (cls, html) => { const p = el('sc-chrome ' + cls, html); S.plate(p, 22); scr.append(p); return p; }, c = (n, z = 18) => `<span class="c">${icon(n, z)}</span>`, page = `<span class="c pgno">${icon('page', 14.7, 1)}<small>page 1</small></span>`;
     s.nav = pill('bar-n', `<span class="ld">${c('close')}<hr>${page}<hr></span><span class="mid title">Waves &amp; Sound</span><span class="mid tabs"><b><span>Waves &amp; Sound</span>${icon('close', 13.6, .96)}</b><em>Derivatives</em><hr><em>The Cell</em><hr>${c('plus', 17)}</span>`);
@@ -97,16 +97,16 @@ scenes.layouts = {
       { bar: bar({ x: 34, y: mid, vert: 1, side: 'r' }), undo: [12, B], zoom: [SW - 188, B], util: [R, 138] },
       { tabs: 1, bar: bar({ x: 380, y: SH - 34, side: 't' }), undo: [12, B], zoom: [SW - 188, B], util: [R, 138] },
       { tabs: 1, bar: bar({ x: SW - 34, y: mid, vert: 1, side: 'l' }), undo: [12, B], zoom: [SW - 188, B], util: [12, 138] }][i];
-    const o = { spring: [0.56, 0.84] }, to = ([x, y]) => ({ x, y });
-    put(s.nav, { w: L.tabs ? SW - 76 : 250 }, o); s.nav.classList.toggle('tabbed', !!L.tabs); put(s.undo, to(L.undo), o); put(s.zoom, to(L.zoom), o); put(s.util, to(L.util), o); s.bar.to(L.bar, { still: from < 0, d: from < 0 ? 250 : 0 });
+    const o = { spring: [0.36, 0.9] }, go = (n, [x, y], edge) => S.cross(n, edge, still => (still ? now : put)(n, { x, y }, o)), high = ([, y]) => y < SH / 2 ? 'top' : 'bottom';
+    put(s.nav, { w: L.tabs ? SW - 76 : 250 }, o); s.nav.classList.toggle('tabbed', !!L.tabs); go(s.undo, L.undo, high(L.undo)); go(s.zoom, L.zoom, high(L.zoom)); go(s.util, L.util, L.util[0] < SW / 2 ? 'left' : 'right'); s.bar.to(L.bar, { still: from < 0, d: from < 0 ? 250 : 0 });
   },
 };
 
 // ---------- Split view, and the mini player ----------
 scenes.split = {
-  h: 400, cls: 'cool', label: 'Two notes side by side, one above the other, then one floating over the other.', steps: ['Side by side', 'One above the other', 'A mini player over your page'],
+  h: 400, cls: 'cool', label: 'Two notes side by side, one above the other, then one floating over the other.', steps: ['Side by side', 'Top and bottom', 'Miniplayer'],
   build(s) {
-    const pad = el('sc-pad'); S.plate(pad, 26, 'dark'); s.world.append(pad); const cut = el('sc-cut'); S.round(cut, 18); pad.append(cut); const MW = s.MW = 472, MH = s.MH = 336, P = MW / 1194;   // P: the app's points here
+    const pad = el('sc-pad'); s.world.append(pad); const cut = el('sc-cut'); S.round(cut, 7); pad.append(cut); const MW = s.MW = 467, MH = s.MH = 325, P = MW / 1194;   // P: the app's points here
     const arc = ['l', 'r'].map(k => '<div class="sc-end ' + k + '"><svg width="22" height="22" viewBox="0 0 22 22"><path d="M4.700 7V11.200C4.700 15.400 6.700 17.300 10.800 17.300H15"/></svg></div>').join('');
     const pane = (name, title) => {
       const p = el('sc-pane'), i = el('in'), pg = S.page(name); i.append(pg); p.append(i); cut.append(p); p.inner = i; p.pg = pg; const r = () => s.mini !== p ? 1 : p.tiny ? p.offsetHeight / 2 : 11.5; p.plate = S.plate(p, r, 'bare'); S.round(i, r);
@@ -138,14 +138,14 @@ scenes.split = {
     s.menu = on => { if (!!s.up === on) return; s.up = on; m.inert = !on; if (!on) { removeEventListener('pointerdown', away, true); return grow(m, m.X, m.Y, MZ, m.ox, m.oy, false); }
       m.querySelectorAll('.f').forEach(n => n.remove()); for (const g of rows()) { const f = el('f'); S.round(f, 22); m.append(f); for (const [ic, t, act, tick] of g) { const b = el('', `${icon(ic, 17, .72)}<span>${t}</span>${tick ? icon('check', 14, 1) : ''}`, 'button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.onclick = () => { s.menu(false); act(); }; f.append(b); } }
       const g = s.grip.at, X = pad.offsetLeft + cut.offsetLeft + g.x + 9, Y = pad.offsetTop + cut.offsetTop + g.y + 24, w = 250 * MZ, h = m.offsetHeight * MZ, right = X + 12 + w < W - 8; m.X = right ? X + 12 : X - 12 - w; m.Y = clamp(Y - h / 2, 8, 392 - h); m.ox = (right ? -12 : w + 12) / MZ; m.oy = (Y - m.Y) / MZ; now(m, { ...grown(m.X, m.Y, MZ, m.ox, m.oy, MZ * 0.1), o: 0 }); grow(m, m.X, m.Y, MZ, m.ox, m.oy, true); addEventListener('pointerdown', away, true); };
-    now(s.a, { x: 0, y: 0, w: MW, h: MH }); now(s.a.pg, { x: 92, y: 14, w: 288 }); now(s.b, { x: MW, y: 0, w: MW / 2, h: MH }); now(s.b.pg, { x: 12, y: 14, w: 210 }); now(s.grip, { x: MW - 9, y: 0, o: 0 });
+    now(s.a, { x: 0, y: 0, w: MW, h: MH }); now(s.a.pg, { x: 89, y: 14, w: 288 }); now(s.b, { x: MW, y: 0, w: MW / 2, h: MH }); now(s.b.pg, { x: 12, y: 14, w: 210 }); now(s.grip, { x: MW - 9, y: 0, o: 0 });
   },
   // live: following a finger (true), or how the two travel.
   lay(s, i, live) {
     const { MW, MH, q, one: a, two: b } = s, go = live === true ? now : (n, t) => put(n, t, live || { spring: [0.56, 0.86] }), hold = at => { if (live === true) now(s.grip, { ...at, o: 1 }); else if (live) put(s.grip, { ...at, o: 1 }, live); else { now(s.grip, at); put(s.grip, { o: 1 }, { d: 420 }); } };
     s.mini = i === 2 ? b : null; for (const p of [s.a, s.b]) { const m = p === s.mini; p.classList.toggle('mini', m); p.style.zIndex = m ? 2 : ''; if (!m) { p.tiny = false; p.classList.remove('tiny'); } p.plate.refit(); } if (!live) { now(s.grip, { o: 0 }); s.grip.inert = false; s.grip.classList.toggle('flat', i === 1); for (const p of [a, b]) p.classList.remove('going'); }
     if (i === 0) { const x = q * MW, pw = w => clamp(w - 10, 28, 270); go(a, { x: 0, y: 0, w: x, h: MH }); go(b, { x, y: 0, w: MW - x, h: MH }); go(a.pg, { x: (x - pw(x)) / 2, y: 14, w: pw(x) }); go(b.pg, { x: (MW - x - pw(MW - x)) / 2, y: 14, w: pw(MW - x) }); hold({ x: x - 9, y: MH / 2 - 24 }); }
-    if (i === 1) { const y = q * MH; go(a, { x: 0, y: 0, w: MW, h: y }); go(b, { x: 0, y, w: MW, h: MH - y }); go(a.pg, { x: 86, y: 12, w: 300 }); go(b.pg, { x: 86, y: 12, w: 300 }); hold({ x: MW / 2 - 9, y: y - 24 }); }
+    if (i === 1) { const y = q * MH; go(a, { x: 0, y: 0, w: MW, h: y }); go(b, { x: 0, y, w: MW, h: MH - y }); go(a.pg, { x: 83, y: 12, w: 300 }); go(b.pg, { x: 83, y: 12, w: 300 }); hold({ x: MW / 2 - 9, y: y - 24 }); }
     if (i === 2) { s.grip.inert = true; go(a, { x: 0, y: 0, w: MW, h: MH }); go(a.pg, { x: 40, y: 14, w: 330 }); s.fit({ x: MW - 257, y: MH - 201, w: 250, h: 194 }, go); }
   },
   step(s, i) { s.menu(false); s.q = 0.5; this.lay(s, i); },
@@ -268,34 +268,34 @@ scenes.recording = {
 };
 
 // ---------- The lasso's actions, and Edit ----------
-const SZ = [0.2, 0.3, 0.5, 0.7, 0.9, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8], EW = 284, EH = 450, EZ = 0.84;
+const SZ = [0.2, 0.3, 0.5, 0.7, 0.9, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8], EW = 284, EH = 466, EZ = 0.84;
 scenes.lasso = {
-  h: 400, cls: 'paper dots', label: 'A drawing circled with the lasso, the actions for it, and a popup that changes its lines.', steps: ['Circle it', 'Make it thicker', 'Make it dashed', 'Fill it in'],
+  h: 424, cls: 'paper dots', label: 'A drawing circled with the lasso, the actions for it, and a popup that changes its lines.', steps: ['Circle it', 'Make it thicker', 'Make it dashed', 'Fill it in'],
   build(s) {
     const c = s.cart = canvas(252, 190, 'sc-cart'); s.world.append(c); s.lines = [['rect', { x: 20, y: 18, width: 128, height: 66 }, 1], ['circle', { cx: 52, cy: 106, r: 20 }, 1], ['circle', { cx: 116, cy: 106, r: 20 }, 1], ['path', { d: 'M164 52C186 57 208 56 232 51M216 38L233 51L219 66' }]].map(([t, a, shut], i) => { const n = svg(t, { ...a, stroke: i === 3 ? C.red : C.black, fill: 'none' }, c); n.shut = shut; return n; });
-    s.loop = lasso(s.world, 300, 210, 'M146 10C60 4 8 44 10 102C12 168 64 200 152 200C246 200 292 164 290 98C288 40 232 6 138 13'); now(s.loop, { x: 130, y: 104 });
+    s.loop = lasso(s.world, 300, 210, 'M146 10C60 4 8 44 10 102C12 168 64 200 152 200C246 200 292 164 290 98C288 40 232 6 138 13'); now(s.loop, { x: 130, y: 134 });
     s.box = el('sc-sel cart', HANDLES); s.world.append(s.box);
     // The actions bar: 61 high in the app, a cell to an action, and the arrow that opens its second row.
     const bar = s.bar = el('sc-acts', still([['cut', 'Cut'], ['copy', 'Copy'], ['paste', 'Paste'], ['duplicate', 'Duplicate'], ['sliders', 'Edit'], [0, 'Color'], ['trash', 'Delete']]) + `<span class="c more"><i>${icon('up', 13.5)}</i></span>`); s.world.append(bar); S.plate(bar, 30.5, '', () => ({ side: 'b', at: bar.offsetWidth / 2, round: 1 }));
     const ed = bar.querySelectorAll('.c')[4], eb = el(ed.className, ed.innerHTML, 'button'); eb.type = 'button'; eb.onclick = () => s.go(1); D.press(eb, 1.08); ed.replaceWith(eb);
-    const p = s.pop = el('sc-pop edit'); S.plate(p, 58, '', { side: 'l', at: 190, z: 1.5 }); s.world.append(p); const st = s.st = { w: 1, o: 1, line: 0, fill: 0 }, parts = [];
+    const p = s.pop = el('sc-pop edit'); S.plate(p, 34, '', { side: 'l', at: 262, z: 1.5 }); s.world.append(p); const st = s.st = { w: 1, o: 1, line: 0, fill: 0 }, parts = [];
     const row = (y, name, out) => { const h = el('hd', `<b>${name}</b><span></span>`); h.style.top = y + 'px'; p.append(h); if (out) parts.push(() => { h.lastChild.textContent = out(); }); };
     const press = (to, html, label, key, val, r) => { const b = el('', html, 'button'); b.type = 'button'; b.setAttribute('aria-label', label); b.onclick = () => { st[key] = val; paint(); }; if (r) S.round(b, r); to.append(b); parts.push(() => { b.classList.toggle('on', st[key] === val); b.setAttribute('aria-pressed', st[key] === val); }); return b; };
-    row(16, 'Width', () => st.w + ' mm'); const g = el('w'); p.append(g); for (const v of SZ) { const d = 3.5 + 17.5 * Math.log(v / 0.2) / Math.log(40); press(g, `<svg class="ring"><path/></svg><svg class="dt" width="22" height="22" viewBox="-11 -11 22 22"><circle r="${d / 2}"/></svg><small>${v}</small>`, v + ' millimeters', 'w', v, 7.5).querySelector('path').setAttribute('d', D.shape(27, 43.5, 6.9, null, .75, .75)); }
-    row(156, 'Opacity', () => Math.round(st.o * 100) + '%'); const o = el('op', `<b></b><i><svg width="20" height="33"><path d="${D.shape(17.3, 30.3, 3.6, null, 1.35, 1.35)}"/></svg></i>`); o.setAttribute('role', 'slider'); o.tabIndex = 0; o.setAttribute('aria-label', 'Opacity'); p.append(o); S.round(o.firstChild, 7); const so = e => { const r = o.getBoundingClientRect(); st.o = clamp(Math.round((e.clientX - r.left) / r.width * 20) / 20, 0.1, 1); paint(); }; S.drag(s, o, { start: so, move: (x, y, e) => so(e) }); o.addEventListener('keydown', e => { const d = { ArrowLeft: -0.05, ArrowRight: 0.05 }[e.key]; if (d) { e.preventDefault(); st.o = clamp(Math.round((st.o + d) * 20) / 20, 0.1, 1); paint(); } });
+    row(16, 'Width', () => st.w + ' mm'); const g = el('w'); p.append(g); for (const v of SZ) { const d = 3.5 + 17.5 * Math.log(v / 0.2) / Math.log(40); press(g, `<svg class="ring"><path/></svg><svg class="dt" width="22" height="22" viewBox="-11 -11 22 22"><circle r="${d / 2}"/></svg><small>${v}</small>`, v + ' millimeters', 'w', v, 7.5).querySelector('path').setAttribute('d', D.shape(26.5, 43, 6.5, null, 1, 1)); }
+    row(161.5, 'Opacity', () => Math.round(st.o * 100) + '%'); const o = el('op', `<b></b><i><svg width="20" height="33"><path d="${D.shape(17.3, 30.3, 3.6, null, 1.35, 1.35)}"/></svg></i>`); o.setAttribute('role', 'slider'); o.tabIndex = 0; o.setAttribute('aria-label', 'Opacity'); p.append(o); S.round(o.firstChild, 7); const so = e => { const r = o.getBoundingClientRect(); st.o = clamp(Math.round((e.clientX - r.left) / r.width * 20) / 20, 0.05, 1); paint(); }; S.drag(s, o, { start: so, move: (x, y, e) => so(e) }); o.addEventListener('keydown', e => { const d = { ArrowLeft: -0.05, ArrowRight: 0.05 }[e.key]; if (d) { e.preventDefault(); st.o = clamp(Math.round((st.o + d) * 20) / 20, 0.05, 1); paint(); } });
     parts.push(() => { o.style.setProperty('--q', st.o); o.setAttribute('aria-valuenow', Math.round(st.o * 100)); });
-    const three = (y, key, list, pic) => { const t = el('seg'); t.style.top = y + 'px'; S.round(t, 12); p.append(t); list.forEach((v, i) => { const b = press(t, '', v, key, i); b.innerHTML = '<svg class="ring"><path/></svg>' + pic(i); const q = b.firstChild.firstChild; new ResizeObserver(() => q.setAttribute('d', D.shape(b.offsetWidth - 1.6, b.offsetHeight - 1.6, 8.2, null, .8, .8))).observe(b); }); };
-    row(224, 'Line'); three(251.5, 'line', ['Solid', 'Dashed', 'Dotted'], i => `<svg width="60" height="4" viewBox="0 0 60 4" overflow="visible"><path d="${['M1 2H59', 'M2.5 2H59.5', 'M1.8 2H60'][i]}" stroke="currentColor" stroke-width="3.6"${['', ' stroke-linecap="round" stroke-dasharray="6.6 10.2"', ' stroke-linecap="round" stroke-dasharray="0 8.1"'][i]}/></svg>`);
-    row(307, 'Fill'); three(334.5, 'fill', ['No fill', 'Light fill', 'Full fill'], i => `<svg width="36" height="23" viewBox="0 0 36 23"><path d="${D.shape(32.5, 19.5, 4.5, null, 1.75, 1.75)}" stroke="currentColor" stroke-width="3.5" fill="currentColor" fill-opacity="${[0, 0.33, 1][i]}"/></svg>`);
-    const ab = el('ab', `<svg width="18" height="13.6" viewBox="0 0 18 13.6"><path d="${D.shape(16.5, 12.1, 2.5, null, 0.75, 0.75)}" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Add Box</span>`, 'button'); ab.type = 'button'; S.round(ab, 12); D.press(ab, 1.04); p.append(ab); const frame = svg('path', { d: D.shape(246, 150, 14, null, 3, 1), fill: 'none', stroke: C.blue, 'stroke-width': 3 }, c); frame.setAttribute('class', 'fr'); ab.onclick = () => { s.boxed = true; s.go(0); }; parts.push(() => { frame.style.opacity = st.box ? 1 : 0; });
-    const paint = s.paint = () => { parts.forEach(f => f()); const w = Math.max(0.8, st.w * 3.1); for (const n of s.lines) { n.style.strokeWidth = w; n.style.strokeOpacity = st.o; n.style.strokeDasharray = ['none', `${w * 0.5 + 5} ${w * 1.4 + 4}`, `0 ${w * 1.9 + 1}`][st.line]; n.style.fill = n.shut ? C.black : 'none'; n.style.fillOpacity = n.shut ? [0, 0.35, 1][st.fill] * st.o : 0; } };
-    now(c, { x: 154, y: 130 }); now(s.box, { x: 162, y: 136, w: 236, h: 140 }); s.box.style.opacity = 0; now(bar, { ...grown(280 - 227 * 0.9, 49, 0.9, 227, 61, 0.09), w: 454, o: 0 }); now(p, { ...grown(308, 11, EZ, 0, 190, EZ * 0.1), w: EW, h: EH, o: 0 }); paint();
+    const three = (y, key, list, pic) => { const t = el('seg'); t.style.top = y + 'px'; S.round(t, 18); p.append(t); list.forEach((v, i) => { const b = press(t, '', v, key, i); b.innerHTML = '<svg class="ring"><path/></svg>' + pic(i); const q = b.firstChild.firstChild; new ResizeObserver(() => q.setAttribute('d', D.shape(b.offsetWidth - 2, b.offsetHeight - 2, 14, null, 1, 1))).observe(b); }); };
+    row(233, 'Line'); three(260.5, 'line', ['Solid', 'Dashed', 'Dotted'], i => `<svg width="60" height="4" viewBox="0 0 60 4" overflow="visible"><path d="${['M1 2H59', 'M2.5 2H59.5', 'M1.8 2H60'][i]}" stroke="currentColor" stroke-width="3.6"${['', ' stroke-linecap="round" stroke-dasharray="6.6 10.2"', ' stroke-linecap="round" stroke-dasharray="0 8.1"'][i]}/></svg>`);
+    row(320.5, 'Fill'); three(348, 'fill', ['No fill', 'Light fill', 'Full fill'], i => `<svg width="36" height="23" viewBox="0 0 36 23"><path d="${D.shape(32.5, 19.5, 4.5, null, 1.75, 1.75)}" stroke="currentColor" stroke-width="3.5" fill="currentColor" fill-opacity="${[0, 0.28, 1][i]}"/></svg>`);
+    const ab = el('ab', `<svg width="18" height="13.6" viewBox="0 0 18 13.6"><path d="${D.shape(16.5, 12.1, 2.5, null, 0.75, 0.75)}" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Add Box</span>`, 'button'); ab.type = 'button'; S.round(ab, 18); D.press(ab, 1.04); p.append(ab); const frame = svg('path', { d: D.shape(246, 150, 14, null, 3, 1), fill: 'none', stroke: C.blue, 'stroke-width': 3 }, c); frame.setAttribute('class', 'fr'); ab.onclick = () => { s.boxed = true; s.go(0); }; parts.push(() => { frame.style.opacity = st.box ? 1 : 0; });
+    const paint = s.paint = () => { parts.forEach(f => f()); const w = Math.max(0.8, st.w * 3.1); for (const n of s.lines) { n.style.strokeWidth = w; n.style.strokeOpacity = st.o; n.style.strokeDasharray = ['none', `${w * 0.5 + 5} ${w * 1.4 + 4}`, `0 ${w * 1.9 + 1}`][st.line]; n.style.fill = n.shut ? C.black : 'none'; n.style.fillOpacity = n.shut ? [0, 0.28, 1][st.fill] * st.o : 0; } };
+    now(c, { x: 154, y: 160 }); now(s.box, { x: 162, y: 166, w: 236, h: 140 }); s.box.style.opacity = 0; now(bar, { ...grown(280 - 227 * 0.9, 85, 0.9, 227, 61, 0.09), w: 454, o: 0 }); now(p, { ...grown(308, 16, EZ, 0, 262, EZ * 0.1), w: EW, h: EH, o: 0 }); paint();
   },
   step(s, i, from) {
     const open = i > 0; if (s.boxed) { s.st.box = true; s.boxed = false; } else Object.assign(s.st, { box: false }, [{ w: 1, o: 1, line: 0, fill: 0 }, { w: 3, line: 0, fill: 0 }, { w: 2, line: 1, fill: 0 }, { w: 2, line: 0, fill: 1 }][i]);
-    const o = { spring: [0.52, 0.88] }, first = from < 0 ? 940 : 0; put(s.cart, { x: open ? 24 : 154 }, o); const b = s.st.box ? 13 : 0; put(s.box, { x: (open ? 32 : 162) - b, y: 136 - b, w: 236 + 2 * b, h: 140 + 2 * b }, o); fade(s.box, 1, first); if (from < 0) s.loop.play(s.wait); else fade(s.loop, 0, 0, 120);
-    s.box.classList.toggle('held', !open); grow(s.bar, 280 - 227 * 0.9, 49, 0.9, 227, 61, !open, open ? 0 : first + 120); s.bar.inert = open;
-    if (open !== (s.pop.at.o === 1)) grow(s.pop, 308, 11, EZ, 0, 190, open, open ? 160 : 0); s.pop.inert = !open; s.wait(open ? 320 : 0).then(s.paint);
+    const o = { spring: [0.52, 0.88] }, first = from < 0 ? 940 : 0; put(s.cart, { x: open ? 24 : 154 }, o); const b = s.st.box ? 13 : 0; put(s.box, { x: (open ? 32 : 162) - b, y: 166 - b, w: 236 + 2 * b, h: 140 + 2 * b }, o); fade(s.box, 1, first); if (from < 0) s.loop.play(s.wait); else fade(s.loop, 0, 0, 120);
+    s.box.classList.toggle('held', !open); grow(s.bar, 280 - 227 * 0.9, 85, 0.9, 227, 61, !open, open ? 0 : first + 120); s.bar.inert = open;
+    if (open !== (s.pop.at.o === 1)) grow(s.pop, 308, 16, EZ, 0, 262, open, open ? 160 : 0); s.pop.inert = !open; s.wait(open ? 320 : 0).then(s.paint);
   },
 };
 
@@ -312,63 +312,83 @@ function folderArt(o) {
 const TICK = `<i class="tick">${icon('check', 7.4, 1.16)}</i>`;
 function folder(o) { const n = el('sc-file fd'); n.art = folderArt(o); n.art.insertAdjacentHTML('beforeend', TICK); n.append(n.art, el('', o.n, 'em')); return n; }
 function noteFile(o) { const n = el('sc-file nt', '<div class="art"></div>' + `<em>${o.n}</em>`), a = n.firstChild; S.plate(a, 5.8, 'frame'); const cut = el('cut'); cut.append(S.page(o.p)); a.append(cut); a.insertAdjacentHTML('beforeend', TICK); return n; }
-const COLORS = ['#F54236', '#FF9400', '#FFCC00', '#4DB04F', '#00A89E', '#59C7FA', '#337AFF', '#9457D1', '#F56699', '#737880'], pale = h => '#' + rgb(h).map(v => Math.round(255 * (v + (1 - v) * 0.46)).toString(16).padStart(2, '0')).join('');
-const SIGNS = ['flask', 'beaker', 'tubes', 'molecule', 'blocks', 'benzene', 'drop', 'atom', 'flame', 'microscope', 'thermometer', 'radiation', 'weight'], SHZ = 0.575;
-scenes.files = {
-  h: 400, cls: 'shelf', label: 'A library of folders and notes, a folder changing its color and icon, and three notes moved into a folder together.', steps: ['A folder for every class', 'Any color, any icon', 'Select a few notes', 'Move them in one go'],
+// The library, a level at a time, and a textbook of 1,343 pages: Gray's Anatomy, 1918 (its copyright has run out).
+// The side folders hold folders too, without end.
+const B = { n: 'Gray’s Anatomy', p: 'book-1', book: 1 }, note = (n, p) => ({ n, p }), dir = (n, c, i, t, kids) => ({ n, c, i, t, kids }), HUES = ['#337AFF', '#FF9400', '#4DB04F', '#9457D1', '#F56699'];
+const HOME = { n: 'Home', kids: [
+  dir('School', '#337AFF', 'pencil', 'UCLA', [
+    dir('Fall', '#FF9400', 'flame', 'QUARTER 1', [
+      dir('Biology', '#4DB04F', 'microscope', 'LS 7A', [
+        dir('Anatomy', '#F54236', 'drop', 'UNIT 3', [dir('Textbooks', '#9457D1', 'layers', '', [B, note('Formula Sheet', 'formulas'), note('Quiz Review', 'review'), dir('Atlases', '#59C7FA', 'image', ''), dir('Chapters', '#FF9400', 'layers', ''), dir('Figures', '#4DB04F', 'image', ''), note('Lab Notes', 'titration')]), dir('Lectures', '#337AFF', 'mic', ''), dir('Labs', '#4DB04F', 'tubes', ''), dir('Exams', '#FF9400', 'flame', ''), dir('Diagrams', '#F56699', 'image', ''), note('The Cell', 'cell'), note('Water Cycle', 'water'), note('Quiz Review', 'review')]),
+        dir('Genetics', '#00A89E', 'molecule', 'UNIT 1', null), dir('Ecology', '#FFCC00', 'globe', 'UNIT 2', null), dir('Lab Reports', '#9457D1', 'flask', ''), dir('Study Group', '#337AFF', 'speak', ''), note('The Cell', 'cell'), note('Lab Notes', 'titration')]),
+      dir('Chemistry', '#9457D1', 'flask', 'CHEM 14A'), dir('Calculus', '#337AFF', 'function', 'MATH 31B'), dir('Spanish', '#F56699', 'speak', 'SPAN 3'), dir('World History', '#FF9400', 'temple', 'HIST 1C'), dir('Physics', '#00A89E', 'atom', 'PHYS 1A'), note('Derivatives', 'derivatives'), note('Sound Lab', 'waves')]),
+    dir('Winter', '#59C7FA', 'drop', 'QUARTER 2'), dir('Spring', '#4DB04F', 'atom', 'QUARTER 3'), dir('Summer', '#FFCC00', 'palette', ''), dir('Clubs', '#F56699', 'speak', ''), dir('Research', '#9457D1', 'molecule', ''), note('Vocabulario', 'vocab'), note('Fall of Rome', 'rome')]),
+  dir('Art', '#F56699', 'palette', ''), dir('Recipes', '#FF9400', 'flame', ''), dir('Travel', '#00A89E', 'globe', ''), dir('Music', '#9457D1', 'wave', ''), note('Derivatives', 'derivatives'), note('Sound Lab', 'waves'), note('Titration', 'titration')] };
+const WAY = ['School', 'Fall', 'Biology', 'Anatomy', 'Textbooks'], inside = f => f.kids || (f.kids = HUES.map((c, k) => dir(`Part ${k + 1}`, c, '', '')));
+const PAGES = 1343, LEAF = 520, TALL = LEAF * 1.64, STEP = TALL + 10, LAND = 999, STOPS = [1, 2, 3, ...Array.from({ length: 26 }, (_, k) => 50 * (k + 1)), PAGES], nearest = p => STOPS.reduce((a, b) => Math.abs(b - p) < Math.abs(a - p) ? b : a);
+scenes.speed = {
+  h: 400, cls: 'cool', label: 'Folders opening inside folders, then a 1,343-page textbook scrolled to page 1,000.', steps: ['Folders inside folders', 'A 1,343-page textbook'],
   build(s) {
-    const F = s.f = {}, add = (k, n) => { F[k] = n; s.world.append(n); now(n, { x: 226, y: 420, o: 0, s: 1 }); };
-    for (const [k, c, i, t, n] of [['span', '#F56699', 'speak', 'SPAN 3', 'Spanish'], ['calc', '#337AFF', 'function', 'MATH 31B', 'Calculus'], ['chem', '#4DB04F', 'flask', 'CHEM 14A', 'Chemistry'], ['sci', '#9457D1', 'atom', 'SCI 10', 'Science'], ['hist', '#FF9400', 'temple', 'HIST 1C', 'World History'], ['phys', '#00A89E', 'gears', 'Unit 1', 'Physics'], ['wave', '#337AFF', 'wave', 'Unit 2', 'Waves'], ['labs', '#4DB04F', 'tubes', '', 'Lab Reports']]) add(k, folder({ c, i, t, n, full: 1 }));
-    for (const [k, p, n] of [['cell', 'cell', 'The Cell'], ['vocab', 'vocab', 'Vocabulario'], ['rome', 'rome', 'Fall of Rome'], ['bio', 'water', 'Water Cycle'], ['form', 'formulas', 'Formula Sheet'], ['snd', 'waves', 'Sound Lab'], ['tit', 'titration', 'Titration'], ['rev', 'review', 'Quiz Review']]) add(k, noteFile({ p, n }));
-    F.sci.addEventListener('click', () => { if (s.i === 0) s.go(2); }); F.chem.addEventListener('click', () => { if (s.i === 0) s.go(1); }); F.sci.classList.add('tap'); F.chem.classList.add('tap');
-    // Choosing notes: how many, which folder this is, done, and what can be done with them.
-    const Z = 0.67, top = (k, cls, html, x, y) => { const n = s[k] = el(cls, html); s.world.append(n); now(n, { x, y, s: Z, o: 0 }); return n; };
-    S.plate(top('count', 'sc-count', '<span></span>', 20, 9), 22); const here = top('here', 'sc-here', '', 0, 9), name = el('', '', 'b'); s.at = (o, t) => { here.innerHTML = ''; const m = el('mini'); m.append(folderArt({ ...o, full: 0 })); name.textContent = t; here.append(m, name); here.insertAdjacentHTML('beforeend', icon('down', 12.5, 1.05)); };
-    top('done', 'sc-done', icon('check', 18), 511, 9); S.plate(top('bar', 'sc-acts shelf', still([['pin', 'Pin'], ['moveTo', 'Move'], ['tag', 'Tags'], ['share', 'Export'], ['newFolder', 'New Folder'], ['groupNew', 'Group'], ['trash', 'Delete']], '', 20.2), 280 - 286 * Z, 352), 30.5); s.bar.style.width = '572px';
-    const mv = s.bar.querySelectorAll('.c')[1], mb = el(mv.className, mv.innerHTML, 'button'); mb.type = 'button'; mb.onclick = () => s.sheet(true); s.mb = mb; D.press(mb, 1.08); mv.replaceWith(mb);
-    // The folder's own sheet.
-    s.dim = el('sc-dim'); s.world.append(s.dim); fade(s.dim, 0); const m = s.make = el('sc-make'); s.world.append(m); S.plate(m, 34); const cut = el('in'); S.round(cut, 34); m.append(cut);
-    cut.innerHTML = `<span class="x">${icon('close', 19)}</span><b class="tt">Edit Folder</b><span class="ok"></span><span class="pin">${icon('pin', 18, 0.9)}</span><b class="nm">Chemistry</b><div class="sec a"></div><div class="sec b"><span class="em">${icon('face', 19, 0.9)}</span><span class="se">${icon('search', 17, 0.9)}Search Symbols</span><span class="no"></span><div class="tp"></div></div>`;
-    const big = s.big = folderArt({ c: '#4DB04F', i: 'flask', t: 'CHEM 14A' }); big.classList.add('big'); cut.append(big); const [A, B] = cut.querySelectorAll('.sec'); S.round(A, 26); S.round(B, 26);
-    const ok = el('ok', 'Done', 'button'); ok.type = 'button'; ok.onclick = () => s.go(2); D.press(ok, 1.05); cut.querySelector('.ok').replaceWith(ok);
-    let c0, i0; const bs = [], is = [], mark = () => { bs.forEach(b => { b.classList.toggle('on', b.c === c0); b.setAttribute('aria-pressed', b.c === c0); }); is.forEach(b => { b.classList.toggle('on', b.k === i0); b.setAttribute('aria-pressed', b.k === i0); }); };
-    s.dress = (c, i) => { c0 = c || c0; const turn = i && i !== i0; i0 = i || i0; for (const a of [big, F.chem.art]) a.dress(c0, i0); if (turn) D.pop(big.querySelector('.gl'), 0.7, 0.3, 0.7); mark(); };
-    const cell = (to, x, y, html, label, act) => { const b = el('', html, 'button'); b.type = 'button'; b.setAttribute('aria-label', label); b.style.cssText = `left:${x - 22}px;top:${y - 22}px`; b.onclick = () => { s.touched = true; act(); }; D.press(b, 1.1); to.append(b); return b; };
-    [...COLORS, ...COLORS.slice(0, 9).map(pale)].forEach((c, k) => { const b = cell(A, 37 + k % 10 * 60.2, k < 10 ? 36.5 : 96, `<i style="background:${c}"></i>`, 'Folder color ' + (k + 1), () => s.dress(c)); b.c = c; bs.push(b); }); A.insertAdjacentHTML('beforeend', `<span class="any">${icon('plus', 12.3)}</span>`);
-    SIGNS.forEach((k, q) => { const b = cell(B, 37 + q % 10 * 60.2, 134 + Math.floor(q / 10) * 50, icon(k, 20, .88), 'Folder icon: ' + k, () => s.dress(null, k)); b.k = k; is.push(b); });
-    B.querySelector('.tp').innerHTML = ['All', 'Math', 'English', 'Biology', 'Chemistry', 'Physics', 'Earth &amp; Space', 'History', 'Art'].map(t => `<span${t === 'Chemistry' ? ' class="on"' : ''}>${t}</span>`).join('');
-    s.dress('#4DB04F', 'flask'); now(m, { ...grown(280 - 324 * SHZ, 8, SHZ, 432, 144, SHZ * 0.1), w: 648, h: 669, o: 0 }); m.inert = true;
-    // Where the chosen notes go: one folder's level at a time.
-    const TREE = { Home: [['speak', 'Spanish', '#F56699'], ['function', 'Calculus', '#337AFF'], ['flask', 'Chemistry', '#4DB04F'], ['atom', 'Science', '#9457D1'], ['temple', 'World History', '#FF9400']], Science: [['gears', 'Physics', '#00A89E'], ['wave', 'Waves', '#337AFF'], ['tubes', 'Lab Reports', '#4DB04F']] };
-    const v = s.move = el('sc-move'), MZ = 0.72; s.world.append(v); S.plate(v, 34); const vi = el('in'), tt = el('tt', '', 'b'), vx = el('x', '', 'button'), vo = el('ok', 'Move Here', 'button'); vx.type = vo.type = 'button'; S.round(vi, 34); vi.append(tt, vx, vo); v.append(vi); D.press(vx, 1.08); D.press(vo, 1.05); let path = [], level; const tall = k => 76 + Math.max(3, (TREE[k] || []).length) * 52 + 17;
-    const place = (o, d) => grow(v, 280 - 220 * MZ, v.Y, MZ, 130, (352 - v.Y) / MZ, o, d);
-    const show = (by = 0) => { const k = path[path.length - 1], lv = el('lv'), list = TREE[k] || [], was = level; level = lv; lv.k = k;
-      if (list.length) { const g = el('rows'); S.round(g, 26); lv.append(g); for (const [ic, n, c] of list) { const b = el('', `<i style="background:${c}">${icon(ic, 15, 1)}</i><span>${n}</span>${icon('right', 13, 1)}`, 'button'); b.type = 'button'; S.round(b.firstChild, 7); b.onclick = () => { path.push(n); show(1); }; g.append(b); } } else lv.append(el('none', 'No Folders'));
-      vi.append(lv); tt.textContent = k; vx.innerHTML = icon(path.length > 1 ? 'back' : 'close', 19); vx.setAttribute('aria-label', path.length > 1 ? 'Back' : 'Close'); vo.disabled = k === 'Science';
-      if (was) { was.inert = true; if (!by || calm()) return was.remove(); const o = { duration: 350, easing: D.spring(0.35, 1).easing, fill: 'forwards' }, X = [by > 0 ? '100%' : '-30%', by > 0 ? '-30%' : '100%']; lv.animate([{ transform: `translateX(${X[0]})`, opacity: by > 0 ? 1 : 0 }, { transform: 'none', opacity: 1 }], o); was.animate([{ transform: 'none', opacity: 1 }, { transform: `translateX(${X[1]})`, opacity: by > 0 ? 0 : 1 }], o).onfinish = () => was.remove(); } };
-    vx.onclick = () => { if (path.length > 1) { path.pop(); show(-1); } else s.sheet(false); }; vo.onclick = () => { s.sheet(false); s.leave && s.leave(); };
-    s.sheet = on => { if (on === !v.inert) return; v.inert = !on; fade(s.dim, on ? 1 : 0, 0, 200); if (on) { path = ['Home', 'Science']; const h = tall('Home'); v.Y = (400 - h * MZ) / 2; now(v, { ...grown(280 - 220 * MZ, v.Y, MZ, 130, (352 - v.Y) / MZ, MZ * 0.1), w: 440, h, o: 0 }); level && level.remove(); level = null; show(); } place(on); };
-    s.into = n => { path.push(n); show(1); }; s.ok = vo; v.Y = 40; v.inert = true; now(v, { x: 0, y: 0, s: 0.07, w: 440, h: 353, o: 0 });
+    const pad = el('sc-pad'), cut = el('sc-cut'), scr = el('sc-scr'); s.world.append(pad); S.round(cut, 7); pad.append(cut); cut.append(scr);
+    const lib = el('sc-lib'), lvs = el('lvs'), heads = el('heads'), path = el('path'), run = el('run'); path.append(run); lib.append(lvs, heads, path); scr.append(lib);
+    const pill = (into, x, w, html, label) => { const p = el('sc-chrome', html, label ? 'button' : 'div'); if (label) { p.type = 'button'; p.setAttribute('aria-label', label); D.press(p, 1.08); } S.plate(p, 22); into.append(p); now(p, { x, y: 14, w, h: 44 }); return p; };
+    pill(lib, 24, 44, `<span class="c">${icon('sidebar', 18)}</span>`); const bf = pill(lib, 75, 88, ''), arrow = (n, label, act) => { const b = el('c', icon(n, 18), 'button'); b.type = 'button'; b.setAttribute('aria-label', label); b.onclick = () => { s.hands(); act(); }; D.press(b, 1.1); bf.append(b); return b; };
+    pill(lib, SW - 119, 44, `<span class="c">${icon('search', 18)}</span>`); pill(lib, SW - 68, 44, `<span class="c">${icon('more', 18)}</span>`); const add = el('sc-add', icon('noteNew', 24)); lib.append(add);
+    let here = [HOME], hist = [], at = -1, lv = null; s.hands = () => { s.touched = true; };
+    const back = arrow('back', 'Back', () => { if (at > 0) s.show(hist[--at], true); }), fore = arrow('right', 'Forward', () => { if (at < hist.length - 1) s.show(hist[++at], true); });
+    const level = list => { const v = el('lv'); list.forEach((o, k) => { const n = o.p ? noteFile(o) : folder({ ...o, full: inside(o).length ? 1 : 0 }); n.style.left = 33.2 + k % 5 * 146.4 + 'px'; n.style.top = 78 + Math.floor(k / 5) * 196 + (o.p ? 2.7 : 20.5) + 'px'; n.o = o; v.append(n);
+      if (o.p && !o.book) return; n.classList.add('tap'); n.tabIndex = 0; n.setAttribute('role', 'button'); n.setAttribute('aria-label', 'Open ' + o.n); const open = () => { s.hands(); if (o.book) s.go(1); else s.show([...here, o]); }; n.onclick = open; n.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } }; }); return v; };
+    const head = f => { const h = el('head'); if (f === HOME) { const m = el('sc-mark', '<i class="wheel"></i><img src="assets/wordmark.svg" alt="Notewheel" width="106" height="26">'); S.plate(m, 22); h.append(m); } else { const m = el('mini'); m.append(folderArt(f)); const t = el('sc-here'); t.append(m, el('', f.n, 'b')); t.insertAdjacentHTML('beforeend', icon('down', 12.5, 1.05)); h.append(t); } return h; };
+    const chip = (f, k) => { const g = el('bit', k ? icon('right', 11, 1.05) : ''), b = el('chip' + (k ? '' : ' home'), k ? f.n : icon('house', 12, 1) + 'Home', 'button'); b.type = 'button'; b.onclick = () => { s.hands(); if (k < here.length - 1) s.show(here.slice(0, k + 1)); }; if (k) { const c = rgb(f.c); b.style.background = `color-mix(in srgb, ${f.c} 85%, var(--desk))`; b.style.color = luma(c) < 0.6 ? '#FFF' : '#212121'; b.style.boxShadow = `inset 0 0 0 1px rgb(${c.map(v => Math.round(v * 204)).join(' ')})`; } S.round(b, 14); D.press(b, 1.05); g.append(b); g.f = f; return g; };
+    // Levels lie side by side, a deeper one to the right; what's above them stays, its words crossing over.
+    s.show = (to, keep, still) => {
+      const deeper = to.length > here.length, was = lv, old = heads.lastElementChild; if (!keep) { hist = [...hist.slice(0, at + 1), to]; at = hist.length - 1; } here = to; path.style.opacity = to.length > 1 ? 1 : 0; path.inert = to.length < 2; run.style.transition = still || calm() ? 'none' : ''; const f = to[to.length - 1]; lv = level(inside(f)); lvs.append(lv); const h = head(f); heads.append(h);
+      [...run.children].filter(g => !g.going).forEach((g, k) => { if (to[k] !== g.f) { g.going = true; g.style.position = 'absolute'; g.style.left = g.offsetLeft + 'px'; g.inert = true; const a = g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: still || calm() ? 0 : 200, fill: 'forwards' }); a.onfinish = () => g.remove(); } });
+      const kept = [...run.children].filter(g => !g.going).length; to.slice(kept).forEach((q, k) => { const g = chip(q, kept + k); run.append(g); if (!still && !calm()) g.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: 60, fill: 'backwards' }); });
+      let end = 0; for (const g of run.children) if (!g.going) end = Math.max(end, g.offsetLeft + g.offsetWidth); const over = Math.min(0, path.clientWidth - 6 - end); run.style.translate = over + 'px'; path.classList.toggle('long', over < 0);
+      back.disabled = at < 1; fore.disabled = at >= hist.length - 1; for (const b of [back, fore]) b.classList.toggle('dim', b.disabled);
+      if (!was) return; was.inert = true; if (still || calm()) { was.remove(); old && old.remove(); return; }
+      const m = { ...D.spring(0.4, 1), fill: 'both' }, by = deeper ? 1 : -1; lv.animate([{ transform: `translateX(${by * 100}%)` }, { transform: 'none' }], m); was.animate([{ transform: getComputedStyle(was).transform }, { transform: `translateX(${-by * 100}%)` }], m).onfinish = () => was.remove();
+      h.animate([{ opacity: 0 }, { opacity: 1 }], 200); if (old) old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }).onfinish = () => old.remove();
+    };
+    s.find = n => [...lv.children].find(c => c.o.n === n); s.where = () => here; s.way = k => WAY.slice(0, k).reduce((p, n) => [...p, p[p.length - 1].kids.find(f => f.n === n)], [HOME]);
+
+    // The textbook. Near a page it stops at, the pages are real; between them, a strip already blurred runs past.
+    const rd = s.rd = el('sc-read'), sheets = el('sheets'), fog = el('fog'), fixed = [[0, 1], [1, 2], [2, 3], [LAND, 1000]].map(([at, n]) => { const g = S.page('book-' + n); g.at0 = at; sheets.append(g); return g; }), spare = S.page('book-50'); spare.at0 = -9; sheets.append(spare);
+    rd.append(sheets, fog); scr.append(rd); const nav = pill(rd, 12, 260, `<span class="ld"><button type="button" class="c" aria-label="Close the note">${icon('close', 18)}</button><hr><span class="c pgno">${icon('page', 14.7, 1)}<small></small></span><hr></span><span class="mid title">Gray’s Anatomy</span>`), no = nav.querySelector('small'); nav.classList.add('bar-n'); now(nav, { y: 12 });
+    const shut = nav.querySelector('button'); shut.onclick = () => { s.hands(); s.close(); }; now(pill(rd, SW - 56, 44, `<span class="c">${icon('more', 18)}</span>`), { y: 12 });
+    const bar = el('sc-seek', '<i></i>'), tag = el('sc-page'), word = el('', '', 'span'); tag.append(word); S.plate(tag, 16, '', S.tag); rd.append(bar, tag); bar.setAttribute('role', 'slider'); bar.tabIndex = 0; bar.setAttribute('aria-label', 'Page'); bar.setAttribute('aria-valuemin', 1); bar.setAttribute('aria-valuemax', PAGES);
+    const RUN = 400, TOP = 74; let pos = 0, aim = null, roll = 0, seen = 0, drag = false, rest = 0; const smooth = q => { q = clamp(q, 0, 1); return q * q * (3 - 2 * q); };
+    const draw = () => {
+      const t = performance.now(), d = pos - seen, cap = 3.2 * clamp(t - (draw.t || t), 4, 34); draw.t = t; seen = pos; roll += clamp(d * STEP, -cap, cap); const span = 6 * 334 * LEAF / 200; fog.style.transform = `translateY(${-(((roll % span) + span) % span)}px)`;
+      for (const g of [...fixed, spare]) { const y = (g.at0 - pos) * STEP + 68, on = y > -TALL && y < SH; g.style.visibility = on ? 'visible' : 'hidden'; if (on) g.style.transform = `translateY(${y}px)`; }
+      const haze = Math.min(pos < 3 ? smooth((pos - 0.9) / 1) : 1, aim == null ? 1 : smooth((Math.abs(pos - aim) - 0.02) / 0.5)); fog.style.opacity = haze; fog.style.visibility = haze ? 'visible' : 'hidden';
+      const p = clamp(Math.round(pos) + 1, 1, PAGES); if (p !== draw.p) { draw.p = p; no.textContent = (p > 999 ? 'pg ' : 'page ') + p; word.textContent = `Page ${p} of ${PAGES}`; bar.setAttribute('aria-valuenow', p); } const y = TOP + RUN * pos / (PAGES - 1); bar.style.transform = `translateY(${y}px)`; tag.style.transform = `translateY(${y + 4}px)`;
+    };
+    const held = on => { bar.classList.toggle('held', on); fade(tag, on ? 1 : 0, 0, 200); tag.inert = true; }, up = (on, d = 0) => { bar.style.transition = `opacity .25s ease ${d}ms`; bar.style.opacity = on ? 1 : 0; };
+    let fly = 0; const stop = () => { fly++; }; s.still = stop;
+    const glide = (to, ms, done) => { const id = ++fly, from = pos, t0 = performance.now(); aim = to; if (calm()) { pos = to; draw(); return done && done(); } const f = t => { if (id !== fly) return; const q = clamp((t - t0) / ms, 0, 1), e = q < 0.5 ? 16 * q ** 5 : 1 - (2 - 2 * q) ** 5 / 2; pos = from + (to - from) * e; draw(); if (q < 1) requestAnimationFrame(f); else done && done(); }; requestAnimationFrame(f); };
+    // Let go, or held still, the page there is shown: the nearest we have a picture of (every 50th).
+    const settle = () => { clearTimeout(rest); const n = nearest(Math.round(pos) + 1), to = n - 1; if (!fixed.some(g => g.at0 === to)) { spare.src = `assets/scenes/book-${n}.webp`; spare.at0 = to; } stop(); pos = seen = to; aim = null; draw(); fog.style.opacity = 1; fog.style.visibility = 'visible'; const mine = fly, clear = () => { if (mine !== fly) return; fog.style.transition = 'opacity .24s ease'; fog.style.opacity = 0; }; if (spare.at0 === to) spare.decode().then(clear, clear); else clear(); };
+    const move = to => { stop(); fog.style.transition = drag ? 'opacity .12s ease' : 'none'; aim = null; pos = clamp(to, 0, PAGES - 1); draw(); clearTimeout(rest); rest = setTimeout(settle, 160); };
+    let p0 = 0, still = 0; S.drag(s, bar, { start: () => { clearTimeout(still); s.hands(); stop(); drag = true; p0 = pos; held(true); up(true); }, move: (x, y) => move(p0 + y / 0.6142 / RUN * (PAGES - 1)), end: () => { drag = false; settle(); held(false); } });
+    bar.addEventListener('keydown', e => { const d = { ArrowDown: 1, ArrowUp: -1, PageDown: 5, PageUp: -5 }[e.key]; if (d) { e.preventDefault(); s.hands(); held(true); clearTimeout(still); still = setTimeout(held, 900, false); move(STOPS[clamp(STOPS.indexOf(nearest(Math.round(pos) + 1)) + d, 0, STOPS.length - 1)] - 1); settle(); } });
+    s.scroll = () => { fog.style.transition = 'none'; up(true); held(true); glide(LAND, 4600, () => { held(false); }); }; s.top = () => { stop(); clearTimeout(rest); fog.style.transition = 'none'; pos = seen = 0; aim = 0; draw(); held(false); up(true); };
+    // A note grows out of its picture, and goes back into it.
+    const from = () => { const n = s.find(B.n); return n ? { x: n.offsetLeft + 6, y: n.offsetTop, z: 96 / SW } : { x: 332, y: 200, z: 0.126 }; };
+    let gone = 0; const spot = (on, quick) => { clearTimeout(gone); if (on) gone = 0; else gone = setTimeout(() => { s.shut = true; }, quick ? 0 : 420); const q = from(); rd.inert = !on; lib.inert = on; if (quick || calm()) { now(rd, { x: 0, y: 0, s: 1, o: on ? 1 : 0 }); s.shut = !on; return; } if (on && s.shut !== false) now(rd, { x: q.x, y: q.y, s: q.z, o: 0 }); if (on) s.shut = false; put(rd, on ? { x: 0, y: 0, s: 1, o: 1 } : { x: q.x, y: q.y, s: q.z, o: 0 }, { spring: [0.42, 1], fade: 200, fadeAfter: on ? 0 : 130 }); };
+    s.open = () => { s.top(); spot(true); }; s.close = () => { if (rd.inert) return; stop(); held(false); spot(false); s.loose = true; };
+    s.show([HOME], false, true); s.top(); up(false); spot(false, true);
   },
   async step(s, i, from) {
-    const F = s.f, X = [38, 163, 288, 413], all = Object.keys(F), home = ['span', 'calc', 'chem', 'sci', 'hist', 'cell', 'vocab', 'rome'], sets = [home, home, ['phys', 'wave', 'labs', 'bio', 'form', 'snd', 'tit', 'rev'], ['phys', 'wave', 'labs', 'bio', 'form', 'snd', 'tit', 'rev']][i], picked = ['form', 'snd', 'tit'], sheet = i === 1, Z = 0.67;
-    s.touched = false; fade(s.dim, sheet ? 1 : 0, 0, 260); s.make.inert = !sheet; if (sheet !== (s.make.at.o === 1)) grow(s.make, 280 - 324 * SHZ, 8, SHZ, 432, 144, sheet, sheet ? 60 : 0); s.sheet(false); fade(s.dim, sheet ? 1 : 0, 0, 200);
-    const pick = i > 1; s.world.classList.toggle('picking', pick); picked.forEach(k => { F[k].classList.toggle('on', i === 3); });
-    const count = k => { s.count.lastElementChild.textContent = `${k} selected`; }, mid = () => ({ x: 280 - s.here.offsetWidth * Z / 2, y: 9 }); if (pick) { count(i === 3 ? 3 : 0); s.mb.disabled = i === 2; if (from < 2) s.at({ c: '#9457D1', i: 'atom', t: 'SCI 10' }, 'Science'); now(s.here, mid()); }
-    const bars = (on, d = 0) => { for (const n of [s.count, s.done, s.bar]) put(n, { o: on ? 1 : 0, y: n === s.bar ? on ? 352 : 366 : 9 }, { d }); s.bar.inert = !on; };
-    bars(pick, pick && from < 2 ? 200 : 0); put(s.here, { o: i > 1 ? 1 : 0 });
-    const place = (k, q) => { const row = Math.floor(q / 4); return { x: X[q % 4], y: (i < 2 ? [30, 212] : [47, 199])[row] + (F[k].art ? 18 : 0), s: 1, r: 0, o: 1 }; };
-    for (const k of all) if (!sets.includes(k)) put(F[k], { o: 0, s: 0.86 }, { spring: [0.3, 1], fade: 160 });
-    for (const k of all) { F[k].inert = sheet || !sets.includes(k); F[k].style.zIndex = ''; }
-    sets.forEach((k, q) => { const n = F[k], to = place(k, q); if (n.at.o === 0) now(n, { ...to, o: 0, y: to.y + (from < 0 ? 46 : 0), s: from < 0 ? 1 : 0.86 }); put(n, to, { d: from < 0 ? q * 55 : n.at.o === 0 ? 90 + q * 18 : 0, spring: [0.5, 0.82] }); });
-    if (sheet) { s.dress('#4DB04F', 'flask'); for (const [c, k] of [['#337AFF', 'molecule'], ['#FF9400', 'flame'], ['#9457D1', 'atom']]) { await s.wait(1150); if (s.touched) return; s.dress(c); await s.wait(320); if (s.touched) return; s.dress(null, k); } }
-    if (i === 0) s.dress('#4DB04F', 'flask');
-    // Moved: they leave, the choosing ends, and the folder they were in stays open.
-    s.leave = () => { s.loose = true; s.world.classList.remove('picking'); bars(false); for (const k of picked) { put(F[k], { o: 0, s: 0.86 }, { spring: [0.3, 1], fade: 200 }); F[k].inert = true; } ['phys', 'wave', 'labs', 'bio', 'rev'].forEach((k, q) => put(F[k], place(k, q), { d: 120, spring: [0.5, 0.82] })); };
-    if (i === 2) { await s.wait(650); for (const [q, k] of picked.entries()) { F[k].classList.add('on'); count(q + 1); s.mb.disabled = false; await s.wait(260); } }
-    if (i === 3) {
-      const hand = async f => { s.touched = false; const t = () => { s.touched = true; }; s.move.addEventListener('pointerdown', t, { once: true }); await f(); s.move.removeEventListener('pointerdown', t); };
-      await s.wait(from < 2 ? 900 : 260); await hand(async () => { s.sheet(true); await s.wait(1100); if (s.touched || s.move.inert) return; s.into('Lab Reports'); await s.wait(1300); if (s.touched || s.move.inert) return; D.pop(s.ok, 0.94, 0.3, 0.6); await s.wait(160); s.ok.click(); });
+    s.touched = false; const deep = WAY.length + 1;
+    if (i === 0) {
+      const open = !s.rd.inert; s.close(); s.loose = false; if (calm()) return s.show(s.way(deep - 1), false, true);
+      await s.wait(from < 0 ? 620 : open ? 620 : 120); if (s.touched) return; if (s.where().length > 1) { s.show([HOME]); await s.wait(720); }
+      for (let k = 0; k < WAY.length; k++) { if (s.touched) return; const n = s.find(WAY[k]); if (!n) return; D.pop(n.firstChild, 0.9, 0.3, 0.7); await s.wait(110); if (s.touched) return; s.show(s.way(k + 1)); await s.wait(560); }
+    } else {
+      if (s.where()[s.where().length - 1].n !== 'Textbooks') { s.show(s.way(deep - 1), false, calm()); await s.wait(480); if (s.touched) { s.loose = true; return; } }
+      if (s.rd.inert) s.open(); else s.top(); await s.wait(1000); if (!s.touched) s.scroll();
     }
   },
 };

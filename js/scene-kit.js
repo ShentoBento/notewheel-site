@@ -26,13 +26,31 @@ S.put = (n, to, o = {}) => {
   n.style.transition = `transform ${m}, width ${m}, height ${m}, opacity ${o.fade || 220}ms ease ${d + (o.fadeAfter || 0)}ms`;
   n.at = { ...n.at, ...to }; write(n); return n;
 };
+// To another edge of the screen: out through its own, then in from the new one, never across the page. apply(still)
+// puts it in its place: at once while it's out of sight (still), on its spring when it keeps to its edge. Turned
+// back on the way out, it just returns. The slide is the CSS translate's, so put's own travel goes on under it.
+const AWAY = { left: '-150px 0px', right: '150px 0px', top: '0px -150px', bottom: '0px 150px' };
+const slide = (n, to, spring) => {
+  const at = getComputedStyle(n).translate, s = spring ? D.spring(...spring) : { duration: 170, easing: 'cubic-bezier(.5,0,.9,.6)' }, was = n.fly;
+  const a = n.fly = n.animate([{ translate: at === 'none' ? '0px 0px' : at }, { translate: to }], { ...s, fill: 'both' }); if (was) was.cancel(); return a;
+};
+S.cross = (n, edge, apply) => {
+  if (!n.edge || calm()) { n.edge = edge; n.away = false; if (n.fly) { n.fly.cancel(); n.fly = null; } return apply(calm()); }
+  const home = () => { const a = slide(n, '0px 0px', [0.42, 0.86]); a.onfinish = () => { a.cancel(); if (n.fly === a) n.fly = null; }; };
+  if (n.edge === edge) { if (n.away) { n.away = false; home(); } return apply(false); }
+  n.next = edge; n.want = apply; if (n.away) return; n.away = true;
+  const out = slide(n, AWAY[n.edge]); out.onfinish = () => { if (n.fly !== out) return; n.away = false; n.edge = n.next; n.want(true); out.cancel(); n.fly = null; n.style.translate = AWAY[n.edge]; home(); n.style.translate = ''; };
+};
 // A card's or a picture's body: a continuous outline, and its shadow outside it, both following its size.
 const val = r => typeof r === 'function' ? r() : r;
 S.plate = (host, r, cls = '', notch) => {
   const p = el('pl ' + cls, D.edge(), 'span'), i = p.firstChild; host.prepend(p);
-  const f = () => { const w = host.offsetWidth, h = host.offsetHeight; if (!w || !h) return; const d = D.shape(w, h, Math.min(val(r), w / 2, h / 2), val(notch), 14, 14); i.style.clipPath = i.style.webkitClipPath = `path('${d}')`; p.line(d, w, h); };
+  const f = () => { const w = host.offsetWidth, h = host.offsetHeight; if (!w || !h) return; const d = typeof notch === 'function' && notch.whole ? notch(w, h) : D.shape(w, h, Math.min(val(r), w / 2, h / 2), val(notch), 14, 14); i.style.clipPath = i.style.webkitClipPath = `path('${d}')`; p.line(d, w, h); };
   p.line = D.edging(p); new ResizeObserver(f).observe(host); f(); p.refit = f; return p;
 };
+// The app's page label (ScrollLabelTag): a pill whose end toward the scroll bar is drawn to a point.
+S.tag = (w, h) => { const e = h / 2, x = w - 10, L = Math.hypot(10, e), ux = 10 / L, uy = e / L, a = 2.77, b = 1.87, o = 14, P = (x, y) => `${(x + o).toFixed(2)} ${(y + o).toFixed(2)}`;
+  return `M${P(e, 0)}L${P(x - a, 0)}A5 5 0 0 1 ${P(x + ux * a, uy * a)}L${P(w - ux * b, e - uy * b)}A3 3 0 0 1 ${P(w - ux * b, e + uy * b)}L${P(x + ux * a, h - uy * a)}A5 5 0 0 1 ${P(x - a, h)}L${P(e, h)}A${e} ${e} 0 0 1 ${P(e, 0)}Z`; }; S.tag.whole = true;
 S.round = (n, r) => { const f = () => { if (n.offsetWidth) n.style.clipPath = n.style.webkitClipPath = `path('${D.shape(n.offsetWidth, n.offsetHeight, val(r))}')`; }; new ResizeObserver(f).observe(n); f(); return n; };
 S.page = name => { const i = el('pg', null, 'img'); i.src = `assets/scenes/${name}.webp`; i.alt = ''; i.draggable = false; i.decoding = 'async'; return i; };
 S.ink = (strokes, into, map) => strokes.map(q => {
@@ -63,7 +81,7 @@ S.Bar = class {
   constructor(world, o = {}) {
     this.W = o.w || W;
     this.w = world; this.tools = S.tools(); this.cells = new Map(); this.o = o;
-    this.pill = el('sc-pill'); this.top = el('sc-top'); world.append(this.pill, this.top); this.side = 'b';
+    this.rig = el('sc-rig'); this.pill = el('sc-pill'); this.top = el('sc-top'); this.rig.append(this.pill, this.top); world.append(this.rig); this.side = 'b';
     const id = 'sc-bar' + (++bars), M = 60; this.pill.innerHTML = `<svg class="sc-plate"><defs>${D.seam(id)}<clipPath id="${id}c"><path/></clipPath></defs><path class="all"/><g clip-path="url(#${id}c)"><path class="low"/><rect fill="url(#${id})" width="900" height="8"/></g></svg><span class="sc-edge">${D.edge()}</span><div class="sc-dr"></div>`;
     const svg = this.pill.firstChild, [cut, all, low] = svg.querySelectorAll('path'), rim = this.pill.children[1], line = D.edging(rim, M), seam = svg.querySelector('rect'); this.dr = this.pill.lastChild;
     this.out = new D.Live(0, () => hang()); this.span = new D.Live(180, () => hang());
@@ -101,24 +119,32 @@ S.Bar = class {
   mark() { for (const [k, n] of this.cells) { const on = k === this.conf.sel || k === 'ruler' && !!this.ruled; if (on && !n.b.classList.contains('on')) { const m = n.b.querySelector('.mark'); m && D.pop(m, 0.6, 0.28, 0.75); } n.b.classList.toggle('on', on); n.b.setAttribute('aria-pressed', on); } }
   // conf: { items, x, y (the pill's middle), vert, side: where the drawer hangs ('b', 't', 'l', 'r'), sel }
   to(conf, o = {}) {
-    for (const p of this.card ? [...D.popups] : []) p.close(); this.ruled = false; const turn = this.conf && !this.conf.vert !== !conf.vert; conf = this.conf = { ...conf }; const n = conf.items.length, L = n * 44 + 1, v = conf.vert, d = o.d || 0;
+    for (const p of this.card ? [...D.popups] : []) p.close(); this.ruled = false;
+    // Its edge is the one its drawer points away from; changing edges, the whole bar leaves and comes back in.
+    const edge = { b: 'top', t: 'bottom', r: 'left', l: 'right' }[conf.side || 'b']; if (o.still) this.rig.edge = edge; else return S.cross(this.rig, edge, still => this.set(conf, { ...o, still, there: still }));
+    this.set(conf, o);
+  }
+  set(conf, o) {
+    const move = o.there ? S.now : S.put, turn = this.conf && !this.conf.vert !== !conf.vert; conf = this.conf = { ...conf }; const n = conf.items.length, L = n * 44 + 1, v = conf.vert, d = o.d || 0;
     const mid = i => { const q = 22 + i * 44 + (conf.items[i] === 'plus' ? 1 : 0) - L / 2; return v ? { x: conf.x - 22, y: conf.y + q - 22 } : { x: conf.x + q - 22, y: conf.y - 22 }; };
-    S.put(this.pill, { x: conf.x - (v ? 22 : L / 2), y: conf.y - (v ? L / 2 : 22), w: v ? 44 : L, h: v ? L : 44, o: 1 }, { d, spring: [0.5, 0.78] });
+    this.pill.classList.toggle('at-once', !!o.there); this.top.classList.toggle('at-once', !!o.there);
+    move(this.pill, { x: conf.x - (v ? 22 : L / 2), y: conf.y - (v ? L / 2 : 22), w: v ? 44 : L, h: v ? L : 44, o: 1 }, { d, spring: [0.38, 0.84] });
     for (const [k, c] of this.cells) if (!conf.items.includes(k)) {   // flies away, to the side it's nearer
       this.cells.delete(k); const left = c.at.x + 22 < conf.x; c.b.classList.remove('on');
-      S.put(c, { x: left ? -70 : this.W + 30, y: c.at.y + ((c.at.x * 7) % 90) - 45, r: left ? -50 : 50, o: 0 }, { spring: [0.6, 1], fade: 200, fadeAfter: 180 }); setTimeout(() => c.remove(), 900);
+      S.put(c, { x: left ? -70 : this.W + 30, y: c.at.y + ((c.at.x * 7) % 90) - 45, r: left ? -50 : 50, o: 0 }, { spring: [0.36, 1], fade: 200 }); setTimeout(() => c.remove(), 600);
     }
     conf.items.forEach((k, i) => {
       let c = this.cells.get(k); const to = { ...mid(i), r: 0, o: 1, s: 1 };
       if (!c) {   // flies in, from the side it's nearer
         c = this.cell(k); this.cells.set(k, c); const left = i < n / 2, far = left ? i : n - 1 - i;
         if (o.still) S.now(c, { ...to, o: 0 }); else S.now(c, { x: left ? -70 : this.W + 30, y: to.y + ((i * 53) % 130) - 65, r: left ? -70 : 70, o: 0 });
-        S.put(c, to, { d: d + (o.still ? 120 : 90 + far * 70), spring: [0.62, 0.74], fade: 160 });
-      } else S.put(c, to, { d: turn ? d : d + i * 8, spring: [0.5, 0.78] });   // turning, they keep with the pill
+        S.put(c, to, { d: d + (o.still ? 120 : 20 + far * 22), spring: [0.42, 0.8], fade: 200 });
+      } else move(c, to, { d: turn ? d : d + i * 4, spring: [0.38, 0.84] });   // turning, they keep with the pill
       c.b.classList.toggle('turn-r', !!v && conf.side === 'r'); c.b.classList.toggle('turn-l', !!v && conf.side === 'l');   // down a side the tips point into the page
       c.b.classList.toggle('rule', k === 'plus' && i > 0); c.b.classList.toggle('vert', !!v);
     });
-    this.mark(); const side = conf.side || 'b', wait = d + (o.drawer == null ? 320 : o.drawer);
+    this.mark(); const side = conf.side || 'b', wait = d + (o.drawer == null ? 160 : o.drawer);
+    if (o.there) { clearTimeout(this.turning); this.turning = 0; this.side = side; this.pill.dataset.side = side; this.key = null; this.out.x = 1; this.draw(0); return this.hang(); }
     if (side !== this.side) { this.out.go(0, 0.16, 1); const go = this.turning = setTimeout(() => { if (this.turning !== go) return; this.side = side; this.pill.dataset.side = side; this.out.x = 0; this.key = null; this.draw(0); }, calm() ? 0 : Math.max(wait, 240)); }
     else { clearTimeout(this.turning); this.turning = 0; this.draw(this.out.to ? 0 : wait); }
   }
@@ -164,8 +190,8 @@ S.mount = (row, def) => {
     def.step(s, i, from); if (calm() && !first) world.animate([{ opacity: 0.2 }, { opacity: 1 }], 240);
     if (!n) return; dots.forEach((d, j) => { d.classList.toggle('on', j === i); d.setAttribute('aria-current', j === i ? 'step' : 'false'); });
     back.inert = i === 0; back.classList.toggle('off', i === 0);
-    const old = cap.firstElementChild, c = el('', steps[i], 'span'); cap.append(c);
-    if (old) { old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }).onfinish = () => old.remove(); c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 80, fill: 'backwards' }); }
+    const olds = [...cap.children], c = el('', steps[i], 'span'); cap.append(c);
+    for (const old of olds) { if (old.going) continue; old.going = true; old.animate([{ opacity: getComputedStyle(old).opacity }, { opacity: 0 }], { duration: 200, fill: 'forwards' }).onfinish = () => old.remove(); } if (olds.length) { c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 80, fill: 'backwards' }); }
   };
   if (n) {
     const turn = by => s.i >= 0 && s.go((s.i + by + n) % n);
@@ -176,7 +202,7 @@ S.mount = (row, def) => {
     foot.append(cap, dd); show.append(foot);
     clip.addEventListener('keydown', e => { const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (by && !e.target.closest('[role=slider]')) { e.preventDefault(); turn(by); } });
     let p = null;   // a swipe turns it too
-    stage.addEventListener('pointerdown', e => { p = e.pointerType === 'touch' && !e.target.closest('[data-drag]') ? { x: e.clientX, y: e.clientY } : null; });
+    stage.addEventListener('pointerdown', e => { stage.eat = 0; p = e.pointerType === 'touch' && !e.target.closest('[data-drag]') ? { x: e.clientX, y: e.clientY } : null; });
     stage.addEventListener('pointerup', e => { if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p = null; if (Math.abs(dx) > 44 && Math.abs(dx) > 1.6 * Math.abs(dy)) { stage.eat = performance.now(); turn(dx < 0 ? 1 : -1); } });
     stage.addEventListener('pointercancel', () => { p = null; });
     stage.addEventListener('click', e => { if (stage.eat && performance.now() - stage.eat < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
