@@ -1,27 +1,16 @@
-// Notewheel site: the demo's paper. Objects in page millimeters, drawn as the app draws them: even ink,
+// Notewheel site: the demo's paper, an infinite note. Objects in millimeters from its origin, drawn as the app draws them: even ink,
 // the highlighter's flat nib under the ink, pencil grain, shapes, text and pictures. Also what acts on
 // them without any UI: hit tests, the eraser's cuts, hold-to-perfect's shapes, undo.
 // Every object keeps its geometry as points `p`, so moving, turning and stretching are one matrix.
 (() => {
 'use strict';
-const note = window.NotewheelDemoNote;
-const PW = note.size[0], PH = note.size[1];
 const TAU = Math.PI * 2;
-const D = window.NotewheelDemo = { PW, PH, objects: [], pages: 0, view: { s: 3, x: 0, y: 0 } };
+// view: points per millimeter, and where the origin is. unit: points per millimeter at 100%.
+const D = window.NotewheelDemo = { objects: [], view: { s: 6, x: 0, y: 0 }, unit: 6 };
+D.paper = { color: '#fff', dot: '#ccc', gap: 3.3, r: 0.2 };
 
 // ---------- The note ----------
-D.loadNote = () => {
-  D.objects = []; D.pages = note.pages.length;
-  note.pages.forEach((pg, n) => {
-    for (const s of pg) {
-      const [c, w, hl, a] = note.inks[s[0]], p = [];
-      let x = 0, y = 0;
-      for (let i = 1; i < s.length; i += 2) { x += s[i]; y += s[i + 1]; p.push(x / 20, y / 20 + n * PH); }
-      D.objects.push({ t: 'ink', p, c, w: w / 20, a, hl: !!hl });
-    }
-  });
-  past.length = future.length = pagePast.length = pageFuture.length = 0;
-};
+D.loadNote = objects => { D.objects = objects; past.length = future.length = 0; };
 
 // ---------- Undo: each step keeps the list as it was. An edited object is always a new one ----------
 // A step: the objects (o) and, while the lasso is in hand, what was selected (s). Selecting is a step of its own.
@@ -38,29 +27,6 @@ D.redo = () => swap(future, past);
 D.drop = () => { if (past.length) { D.objects = past.pop().o; told(); } };   // a step that did nothing
 D.canUndo = () => past.some(differs);
 D.canRedo = () => future.some(differs);
-
-// ---------- The pages' own history: 60 steps, apart from the ink's. A page taken out waits far below the note ----------
-const pagePast = [], pageFuture = [];
-let away = 0;
-const FAR = 1e6;
-function turnPages({ into, k, id }) {
-  const memo = new Map(), off = id * FAR, by = (o, d) => D.mapped(o, [1, 0, 0, 1, 0, d]);
-  const f = o => {
-    if (memo.has(o)) return memo.get(o); const b = D.bounds(o), y = (b.y0 + b.y1) / 2, n = Math.max(0, Math.floor(y / PH)), here = y < FAR / 2; let r = o;
-    if (into) { if (here && n >= k) r = by(o, PH); else if (Math.abs(y - off) < FAR / 2) r = by(o, -off); }
-    else if (here) { if (n === k) r = by(o, off); else if (n > k) r = by(o, -PH); }
-    memo.set(o, r); return r;
-  }, lists = new Map(), all = l => { if (!l) return l; if (!lists.has(l)) lists.set(l, l.map(f)); return lists.get(l); };
-  D.objects = all(D.objects); for (const t of [...past, ...future]) { t.o = all(t.o); t.s = all(t.s); }
-  D.pages += into ? 1 : -1; D.onturn && D.onturn({ into, k }); told();
-}
-D.turnPage = (into, k, copy) => {
-  const op = { into, k, id: ++away }; turnPages(op); pagePast.push(op); if (pagePast.length > 60) pagePast.shift(); pageFuture.length = 0;
-  if (copy) { const mine = D.objects.filter(o => { const b = D.bounds(o); return Math.max(0, Math.floor((b.y0 + b.y1) / 2 / PH)) === k - 1; }).map(o => D.mapped(o, [1, 0, 0, 1, 0, PH])), seen = new Set(); for (const t of [...past, ...future, { o: D.objects }]) if (!seen.has(t.o)) { seen.add(t.o); t.o.push(...mine); } }
-};
-D.pageUndo = () => { const op = pagePast.pop(); if (op) { turnPages({ ...op, into: !op.into }); pageFuture.push(op); } return op; };
-D.pageRedo = () => { const op = pageFuture.pop(); if (op) { turnPages(op); pagePast.push(op); } return op; };
-D.canPageUndo = () => pagePast.length > 0; D.canPageRedo = () => pageFuture.length > 0;
 
 // ---------- Paths ----------
 // Centripetal Catmull-Rom through the points, as cubic Béziers.
@@ -189,15 +155,21 @@ function dashes(g, o) {
   if (o.dash === 1) { g.lineCap = 'butt'; g.setLineDash([Math.max(3.2 * o.w, 1.4), Math.max(2.2 * o.w, 1)]); }
   else if (o.dash === 2) { g.lineCap = 'round'; g.setLineDash([0.001, o.w + Math.max(1.3 * o.w, 0.6)]); }
 }
+// The palette's black, and the page's own grays, read light on dark paper, as the app shows them.
+const NIGHT = { '#1F1F21': '#F2F2F7', '#1D1D1F': '#F2F2F7', '#000000': '#F2F2F7', '#6E6E73': '#98989D' };
+D.shown = c => D.root && D.dark() && NIGHT[c] || c;
 D.FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif';
-// A text box's lines at its width.
+// A text box: its type in points at 100%, so the letters are the ones a page shows at that size.
+const type = (g, o) => { const px = o.size * D.unit; g.font = `${o.weight || 400} ${px}px ${D.FONT}`; if ('letterSpacing' in g) g.letterSpacing = (o.track || 0) * px + 'px'; };
+D.lead = o => o.lh || 1.2;
+D.base = o => o.lh ? (o.lh - 1) / 2 + 0.817 : 0.95;      // a line's baseline, in its size
 D.lines = (g, o) => {
   if (o._lines) return o._lines;
-  const w = Math.hypot(o.p[2] - o.p[0], o.p[3] - o.p[1]) * (o.card ? 0.84 : 1), out = [];
-  g.save(); g.font = `${o.size * 10}px ${D.FONT}`;
+  const w = Math.hypot(o.p[2] - o.p[0], o.p[3] - o.p[1]) * (o.card ? 0.84 : 1) * D.unit + 0.5, out = [];
+  g.save(); type(g, o);
   for (const para of o.str.split('\n')) {
     let line = '';
-    for (const word of para.split(/(?<=\s)/)) { if (line && g.measureText((line + word).trimEnd()).width / 10 > w) { out.push(line); line = word; } else line += word; }
+    for (const word of para.split(/(?<=\s)/)) { if (line && g.measureText((line + word).trimEnd()).width > w) { out.push(line); line = word; } else line += word; }
     out.push(line);
   }
   g.restore();
@@ -209,8 +181,9 @@ D.draw = (g, o) => {
   g.save();
   g.globalAlpha = o.a == null ? 1 : o.a;
   if (o.t === 'img') {
-    const p = o.p; g.transform((p[2] - p[0]) / o.img.width, (p[3] - p[1]) / o.img.width, (p[4] - p[0]) / o.img.height, (p[5] - p[1]) / o.img.height, p[0], p[1]);
-    g.imageSmoothingQuality = 'high'; g.drawImage(o.img, 0, 0);
+    const p = o.p; const e = o.edge || 0, w = o.img.width - 2 * e, h = o.img.height - 2 * e;      // edge: room round the picture for its shadow
+    g.transform((p[2] - p[0]) / w, (p[3] - p[1]) / w, (p[4] - p[0]) / h, (p[5] - p[1]) / h, p[0], p[1]);
+    g.imageSmoothingQuality = 'high'; g.drawImage(o.img, -e, -e);
   } else if (o.t === 'text') {
     const p = o.p, a = Math.atan2(p[3] - p[1], p[2] - p[0]);
     g.translate(p[0], p[1]); g.rotate(a);
@@ -219,38 +192,34 @@ D.draw = (g, o) => {
       g.save(); g.shadowColor = 'rgba(0,0,0,.16)'; g.shadowBlur = 1.8 * k; g.shadowOffsetY = 0.35 * k; g.fillStyle = o.card; g.fill(new Path2D(D.shape(w, h, Math.min(7, w * 0.09)))); g.restore();
       g.translate(w * 0.08, w * 0.08);
     }
-    g.fillStyle = o.c; g.textBaseline = 'alphabetic'; g.scale(0.1, 0.1);
-    g.font = `${o.size * 10}px ${D.FONT}`;
-    D.lines(g, o).forEach((l, i) => g.fillText(l.trimEnd(), 0, (i * 1.2 + 0.95) * o.size * 10));
-  } else if (((o.hl && !o.round) || o.nib) && o.t === 'ink') { g.fillStyle = o.c; g.fill(P); }
+    g.fillStyle = D.shown(o.c); g.textBaseline = 'alphabetic'; g.scale(1 / D.unit, 1 / D.unit); type(g, o);
+    D.lines(g, o).forEach((l, i) => g.fillText(l.trimEnd(), 0, (i * D.lead(o) + D.base(o)) * o.size * D.unit));
+  } else if (((o.hl && !o.round) || o.nib) && o.t === 'ink') { g.fillStyle = D.shown(o.c); g.fill(P); }
   else {
-    if (o.fill) { g.save(); g.globalAlpha *= o.fill === 1 ? 0.25 : 1; g.fillStyle = o.c; g.fill(P); g.restore(); }
+    if (o.fill) { g.save(); g.globalAlpha *= o.fill === 1 ? 0.25 : 1; g.fillStyle = D.shown(o.c); g.fill(P); g.restore(); }
     if (o.w) {
-      g.strokeStyle = o.pencil ? grain(o.c, o.soft) : o.c; g.lineWidth = o.w; g.lineCap = 'round'; g.lineJoin = o.t === 'ink' ? 'round' : 'miter';
+      g.strokeStyle = o.pencil ? grain(D.shown(o.c), o.soft) : D.shown(o.c); g.lineWidth = o.w; g.lineCap = 'round'; g.lineJoin = o.t === 'ink' ? 'round' : 'miter';
       dashes(g, o); g.stroke(P);
-      if (o._tips && o.head > 2) { g.fillStyle = o.c; g.fill(o._tips); }
+      if (o._tips && o.head > 2) { g.fillStyle = D.shown(o.c); g.fill(o._tips); }
     }
   }
   g.restore();
 };
-const dots = new Path2D();
-for (let y = 8; y < PH; y += 8) for (let x = (PW % 8) / 2 + 4; x < PW; x += 8) { dots.moveTo(x + 0.27, y); dots.arc(x, y, 0.27, 0, TAU); }
-// The pages and all that's on them, for the view `v` ({s: pt per mm, x, y: the first page's corner}).
+// One dot in a tile, drawn at the device's resolution for this zoom and laid through the origin: the page's own paper.
+let tile = null, tileKey = '';
+function dots(g, v, dpr) {
+  const q = D.paper, step = q.gap * v.s * dpr, res = Math.max(8, Math.round(step)), key = [res, q.dot, v.s, dpr].join();
+  if (key !== tileKey) { tileKey = key; const c = document.createElement('canvas'), t = c.getContext('2d'); c.width = c.height = res; t.fillStyle = q.dot; t.beginPath(); t.arc(res / 2, res / 2, Math.max(0.6, q.r * v.s * dpr * res / step), 0, TAU); t.fill(); tile = g.createPattern(c, 'repeat'); }
+  tile.setTransform(new DOMMatrix([step / res, 0, 0, step / res, v.x * dpr - step / 2, v.y * dpr - step / 2])); return tile;
+}
+// The paper and all that's on it, for the view `v`. Dots run edge to edge; a faint one marks the origin.
 D.paint = (g, v, W, H, dpr, extra) => {
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.clearRect(0, 0, W, H);
-  const first = Math.max(0, Math.floor(-v.y / (PH * v.s) + 1e-6)), last = Math.min(D.pages - 1, Math.floor((H - v.y) / (PH * v.s)));
-  g.save(); g.shadowColor = 'rgba(0,0,0,.18)'; g.shadowBlur = 12 * dpr; g.shadowOffsetY = 4 * dpr; g.fillStyle = '#fff';
-  g.fillRect(v.x, v.y, PW * v.s, PH * v.s * D.pages); g.restore();
-  g.save(); g.beginPath(); g.rect(v.x, v.y, PW * v.s, PH * v.s * D.pages); g.clip();
-  for (let n = first; n <= last; n++) {
-    g.setTransform(v.s * dpr, 0, 0, v.s * dpr, v.x * dpr, (v.y + n * PH * v.s) * dpr);
-    g.fillStyle = 'rgba(0,0,0,.31)'; g.fill(dots);
-    if (n) { g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(0, 0, PW, 1 / v.s); }
-  }
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = D.paper.color; g.fillRect(0, 0, W * dpr, H * dpr); g.fillStyle = dots(g, v, dpr); g.fillRect(0, 0, W * dpr, H * dpr);
+  g.save();
   g.setTransform(v.s * dpr, 0, 0, v.s * dpr, v.x * dpr, v.y * dpr);
+  g.globalAlpha = 0.22; g.fillStyle = D.shown('#000000'); g.beginPath(); g.arc(0, 0, Math.max(0.5, 0.4 / v.s), 0, TAU); g.fill(); g.globalAlpha = 1;
   const top = -v.y / v.s, foot = (H - v.y) / v.s, left = -v.x / v.s, right = (W - v.x) / v.s;
-  const seen = o => { const b = D.bounds(o); return b.y1 > top && b.y0 < foot && b.x1 > left && b.x0 < right; };
+  const seen = o => { const b = D.bounds(o), e = o.edge ? (b.x1 - b.x0) * 0.2 : 0; return b.y1 + e > top && b.y0 - e < foot && b.x1 + e > left && b.x0 - e < right; };
   const under = o => o.hl && !o.over;      // a highlighter lies behind the ink, unless it was set over it
   for (const o of D.objects) if (under(o) && seen(o)) D.draw(g, o);
   if (extra && under(extra)) D.draw(g, extra);

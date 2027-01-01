@@ -29,8 +29,8 @@ function gear() {
   return 'M' + pts.map(p => p[0].toFixed(2) + ' ' + p[1].toFixed(2)).join('L') + 'Z M15 12a3 3 0 1 1 -6 0a3 3 0 1 1 6 0Z';
 }
 const G = {
-  expand: 'M4 10V4h6M4 4l6.2 6.2M20 14v6h-6M20 20l-6.2-6.2',
-  contract: 'M10 3.5V10H3.5M10 10L3.8 3.8M14 20.5V14h6.5M14 14l6.2 6.2',
+  expand: 'M20 10V4h-6M20 4l-6.2 6.2M4 14v6h6M4 20l6.2-6.2',
+  contract: 'M14 3.5V10h6.5M14 10l6.2-6.2M10 20.5V14H3.5M10 14l-6.2 6.2',
   undo: 'M8 4.5L3.5 9 8 13.5M4 9h10a5.5 5.5 0 0 1 0 11h-3',
   redo: 'M16 4.5L20.5 9 16 13.5M20 9H10a5.5 5.5 0 0 0 0 11h3',
   minus: 'M5 12h14',

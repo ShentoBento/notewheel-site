@@ -202,14 +202,14 @@ body.home .sheet { pointer-events: auto; }
 
 /* ---------- Features: big alternating rows, pictures to play with (js/scenes.js) ---------- */
 .rows { display: flex; flex-direction: column; gap: clamp(64px, 9vw, 128px); }
-.row { display: grid; grid-template-columns: 1.55fr 1fr; gap: clamp(28px, 4.5vw, 64px); align-items: center; }
-.row:nth-child(even) { grid-template-columns: 1fr 1.55fr; }
-.row:nth-child(even) .show { order: 2; }
-.row h3 { margin: 0; font-size: clamp(26px, 2.8vw, 38px); line-height: 1.1; letter-spacing: -0.022em; font-weight: 700; text-wrap: balance; }
-.row p { margin: 12px 0 0; font-size: clamp(17px, 1.45vw, 20px); color: var(--text-2); max-width: 26em; text-wrap: pretty; }
+:where(.rows) .row { display: grid; grid-template-columns: 1.55fr 1fr; gap: clamp(28px, 4.5vw, 64px); align-items: center; }
+:where(.rows) .row:nth-child(even) { grid-template-columns: 1fr 1.55fr; }
+:where(.rows) .row:nth-child(even) .show { order: 2; }
+:where(.rows) .row h3 { margin: 0; font-size: clamp(26px, 2.8vw, 38px); line-height: 1.1; letter-spacing: -0.022em; font-weight: 700; text-wrap: balance; }
+:where(.rows) .row p { margin: 12px 0 0; font-size: clamp(17px, 1.45vw, 20px); color: var(--text-2); max-width: 26em; text-wrap: pretty; }
 @media (max-width: 759px) {
-  .row, .row:nth-child(even) { grid-template-columns: 1fr; gap: 20px; }
-  .row:nth-child(even) .show { order: 0; }
+  :where(.rows) .row, :where(.rows) .row:nth-child(even) { grid-template-columns: 1fr; gap: 20px; }
+  :where(.rows) .row:nth-child(even) .show { order: 0; }
 }
 .clip { position: relative; aspect-ratio: 1280 / 884; }
 /* The picture's edge and shadow, on a plate behind it: the clip on its corners would cut them. */

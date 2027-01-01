@@ -6,7 +6,7 @@
 'use strict';
 const D = window.NotewheelDemo, { el, icon } = D, root = document.documentElement;
 const S = window.NotewheelScenes = { W: 560 }, W = S.W;
-const calm = S.calm = D.calm;
+const calm = S.calm = D.calm, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // ---------- Placing: where a part is, and the spring that takes it there ----------
 const SPRING = [0.5, 0.82];
@@ -22,16 +22,16 @@ S.put = (n, to, o = {}) => {
   const d = o.d || 0;
   if (calm()) { return S.now(n, to); }
   void n.offsetWidth;   // what was set just before is where it starts
-  const s = D.spring(...(o.spring || SPRING)), m = `${s.duration}ms ${s.easing} ${d}ms`;
+  const s = o.ease ? { duration: o.ease[0], easing: o.ease[1] } : D.spring(...(o.spring || SPRING)), m = `${s.duration}ms ${s.easing} ${d}ms`;
   n.style.transition = `transform ${m}, width ${m}, height ${m}, opacity ${o.fade || 220}ms ease ${d + (o.fadeAfter || 0)}ms`;
   n.at = { ...n.at, ...to }; write(n); return n;
 };
 // A card's or a picture's body: a continuous outline, and its shadow outside it, both following its size.
 const val = r => typeof r === 'function' ? r() : r;
 S.plate = (host, r, cls = '', notch) => {
-  const p = el('pl ' + cls, '<i></i>', 'span'), i = p.firstChild; host.prepend(p);
-  const f = () => { const w = host.offsetWidth, h = host.offsetHeight; if (w && h) i.style.clipPath = i.style.webkitClipPath = `path('${D.shape(w, h, Math.min(val(r), w / 2, h / 2), val(notch), 14, 14)}')`; };
-  new ResizeObserver(f).observe(host); f(); p.refit = f; return p;
+  const p = el('pl ' + cls, D.edge(), 'span'), i = p.firstChild; host.prepend(p);
+  const f = () => { const w = host.offsetWidth, h = host.offsetHeight; if (!w || !h) return; const d = D.shape(w, h, Math.min(val(r), w / 2, h / 2), val(notch), 14, 14); i.style.clipPath = i.style.webkitClipPath = `path('${d}')`; p.line(d, w, h); };
+  p.line = D.edging(p); new ResizeObserver(f).observe(host); f(); p.refit = f; return p;
 };
 S.round = (n, r) => { const f = () => { if (n.offsetWidth) n.style.clipPath = n.style.webkitClipPath = `path('${D.shape(n.offsetWidth, n.offsetHeight, val(r))}')`; }; new ResizeObserver(f).observe(n); f(); return n; };
 S.page = name => { const i = el('pg', null, 'img'); i.src = `assets/scenes/${name}.webp`; i.alt = ''; i.draggable = false; i.decoding = 'async'; return i; };
@@ -42,40 +42,67 @@ S.ink = (strokes, into, map) => strokes.map(q => {
 });
 
 // ---------- The app's tools, as the toolbar shows them ----------
-const C = S.C = { black: '#1F1F21', blue: '#2F7BFF', red: '#FF453A', green: '#34C759', orange: '#FF8A1F', purple: '#8E5CFF', pink: '#FF3D96', yellow: '#FFD93B', cyan: '#59C7FA', lime: '#B8EB59', gray: '#8F8F94', brown: '#A5683C' };
-const tool = (art, name, c, colors, sizes, size) => ({ art, name, c, colors, sizes, size });
+const C = S.C = { black: '#1F1F21', blue: '#2F7BFF', red: '#FF453A', green: '#34C759', orange: '#FF8A1F', purple: '#8E5CFF', pink: '#FF3D96', yellow: '#FFE375', cyan: '#59C7FA', lime: '#B8EB59', gray: '#8F8F94', brown: '#A5683C' };
+// Its settings are the demo's own card, so it keeps the same things under the same names.
+const more = { pen: { a: 1, st: 30 }, calligraphy: { a: 1, st: 30 }, pencil: { soft: 1, st: 20 }, highlighter: { a: 0.4, st: 30, over: false, round: false } };
+const tool = (art, name, c, colors, sizes, size) => ({ art, k: art, name, c, colors, sizes, size, get w() { return this.size; }, set w(v) { this.size = v; }, ...more[art] });
 S.tools = () => ({
   penK: tool('pen', 'Pen', C.black, [C.black, C.blue, C.red, C.green], [0.3, 0.5, 0.7, 1], 0.7), penB: tool('pen', 'Pen', C.blue, [C.blue, C.purple, C.pink, C.green], [0.7, 1.1, 1.9, 3], 1.1),
   penR: tool('pen', 'Pen', C.red, [C.red, C.orange, C.pink, C.black], [0.5, 0.7, 1, 1.5], 0.7), penS: tool('pen', 'Pen', C.black, [C.black, C.blue, C.red], [0.5, 0.7], 0.5), penP: tool('calligraphy', 'Calligraphy pen', C.purple, [C.purple, C.blue, C.pink, C.black], [1, 2, 3, 4], 2),
   pencil: tool('pencil', 'Pencil', C.black, [C.black, C.gray, C.brown, C.blue], [0.5, 1, 2, 4], 1), pencilO: tool('pencil', 'Pencil', C.orange, [C.orange, C.brown, C.red, C.green, C.cyan], [1, 2, 3, 5], 2),
   hlY: tool('highlighter', 'Highlighter', C.yellow, [C.yellow, C.lime, C.cyan, C.pink], [3, 5, 8], 5), hlG: tool('highlighter', 'Highlighter', C.lime, [C.lime, C.yellow, C.cyan, C.pink], [3, 5, 8], 5),
   hlP: tool('highlighter', 'Highlighter', '#FF9CC8', ['#FF9CC8', C.yellow, C.lime, C.cyan], [3, 5, 8], 5),
-  eraser: { art: 'eraser', name: 'Eraser', modes: ['Partial', 'Object'], mode: 'Object' }, lasso: { art: 'lasso', name: 'Lasso', modes: ['Freehand', 'Rectangle'], mode: 'Freehand' }, ruler: { art: 'ruler', name: 'Ruler' },
+  eraser: { art: 'eraser', k: 'eraser', name: 'Eraser', modes: ['Partial', 'Object'], mode: 'Object', takes: 'Ink', fine: 50, sizes: [1, 2, 3, 4], size: 3, get w() { return this.size; }, set w(v) { this.size = v; } }, lasso: { art: 'lasso', k: 'lasso', name: 'Lasso', modes: ['Freehand', 'Rectangle'], mode: 'Freehand', takes: new Set(['Ink', 'Highlighter', 'Images', 'Files', 'Shapes', 'Text']), acts: true, hideUI: true, dup: true }, ruler: { art: 'ruler', name: 'Ruler' },
   photo: { icon: 'photoPlus', name: 'Add Photo' }, page: { icon: 'pagePlus', name: 'Add Page' }, mic: { icon: 'mic', name: 'Record' }, undo: { icon: 'undo', name: 'Undo' }, redo: { icon: 'redo', name: 'Redo' },
   text: { icon: 'text', name: 'Text' }, clip: { icon: 'clip', name: 'Add File' }, camera: { icon: 'camera', name: 'Scan' }, share: { icon: 'share', name: 'Export' }, plus: { icon: 'plusCircle', name: 'Add to the toolbar' },
 });
-const dot = t => 3.5 + 17.5 * Math.log(t / 0.2) / Math.log(40);
 
-// ---------- A toolbar: the pill, what's on it, and the drawer that slides out from under it ----------
+// ---------- A toolbar: the pill, what's on it, and its drawer, all one outline (D.pocket) as the app's ----------
+let bars = 0;
 S.Bar = class {
   constructor(world, o = {}) {
     this.W = o.w || W;
     this.w = world; this.tools = S.tools(); this.cells = new Map(); this.o = o;
-    this.under = el('sc-under'); this.pill = el('sc-pill'); this.top = el('sc-top'); world.append(this.under, this.pill, this.top); this.drawer = null; S.plate(this.pill, 22);
+    this.pill = el('sc-pill'); this.top = el('sc-top'); world.append(this.pill, this.top); this.side = 'b';
+    const id = 'sc-bar' + (++bars), M = 60; this.pill.innerHTML = `<svg class="sc-plate"><defs>${D.seam(id)}<clipPath id="${id}c"><path/></clipPath></defs><path class="all"/><g clip-path="url(#${id}c)"><path class="low"/><rect fill="url(#${id})" width="900" height="8"/></g></svg><span class="sc-edge">${D.edge()}</span><div class="sc-dr"></div>`;
+    const svg = this.pill.firstChild, [cut, all, low] = svg.querySelectorAll('path'), rim = this.pill.children[1], line = D.edging(rim, M), seam = svg.querySelector('rect'); this.dr = this.pill.lastChild;
+    this.out = new D.Live(0, () => hang()); this.span = new D.Live(180, () => hang());
+    const hang = this.hang = () => {
+      const w = this.pill.offsetWidth, h = this.pill.offsetHeight, v = h > w, L = Math.max(w, h), side = this.side, o = v === /[lr]/.test(side) ? this.out.x : 0; if (!L) return;
+      const q = D.pocket(L, L / 2, Math.min(this.span.x, D.longest(L)), o, side, M, M), d = Math.min(w, h) < 43.5 || (!v && /[lr]/.test(side)) ? D.shape(w, h, 22, null, M, M) : q.all;
+      all.setAttribute('d', d); rim.firstChild.style.clipPath = rim.firstChild.style.webkitClipPath = `path('${d}')`; { const g = d === q.all ? q.drop : 0, lr = /[lr]/.test(side); line(d === q.all ? q.line : d, w + (lr ? g : 0), h + (lr ? 0 : g), side === 'l' ? -g : 0, side === 't' ? -g : 0); } cut.setAttribute('d', q.tray); low.setAttribute('d', q.tray);
+      seam.setAttribute('transform', { b: `translate(0 ${M + 44})`, t: `translate(0 ${M}) scale(1 -1)`, r: `translate(${M + 44} 0) rotate(-90) scale(-1 1)`, l: `translate(${M} 0) rotate(90)` }[side]); seam.style.opacity = clamp(q.drop / 12, 0, 1);
+      const k = clamp((o - 0.3) / 0.6, 0, 1), n = this.dr.style, back = q.drop - 35.2; n.opacity = k; n.visibility = k ? 'visible' : 'hidden'; n.filter = k < 1 && !calm() ? `blur(${4.9 * (1 - k)}px)` : 'none'; n.translate = { b: `-50% ${back}px`, t: `-50% ${-back}px`, r: `${back}px -50%`, l: `${-back}px -50%` }[side];
+    };
+    new ResizeObserver(hang).observe(this.pill);
   }
   cell(k) {
-    const t = this.tools[k], b = el('sc-cell' + (t.art ? ' tl' : '') + (k === 'plus' ? ' plus' : ''), t.art ? `<span class="tt"><span class="mark"></span>${this.art(t)}</span>` : icon(t.icon, 21, 2.1), 'button');
+    const t = this.tools[k], b = el('sc-cell' + (t.art ? ' tl art-' + t.art : '') + (k === 'plus' ? ' plus' : ''), t.art ? `<span class="tt"><span class="mark"></span>${this.art(t)}</span>` : icon(t.icon, k === 'plus' ? 28 : 18), 'button');
     b.type = 'button'; b.setAttribute('aria-label', t.name); b.tabIndex = -1;
     if (t.art) b.addEventListener('click', () => this.pick(k)); D.press(b, 1.1);
     const n = el('sc-item'); n.append(b); n.b = b; n.k = k; this.top.append(n); return n;
   }
-  art(t) { return D.art(t.art, t.c, t.art === 'lasso' ? 33 : 37); }
-  pick(k) { if (!this.conf || this.conf.sel === k) return; this.conf.sel = k; this.mark(); this.draw(this.conf, 0); }
-  mark() { for (const [k, n] of this.cells) { const on = k === this.conf.sel; if (on && !n.b.classList.contains('on')) { const m = n.b.querySelector('.mark'); m && D.pop(m, 0.6, 0.28, 0.75); } n.b.classList.toggle('on', on); n.b.setAttribute('aria-pressed', on); } }
+  art(t) { return D.art(t.art === 'eraser' && t.mode === 'Partial' ? 'eraserPartial' : t.art, t.c, t.art === 'lasso' ? 47.1 : 41.25); }
+  // A tap chooses a tool; another on the chosen one opens its settings. The ruler is put down and taken up on its own.
+  pick(k) {
+    if (!this.conf) return; const t = this.tools[k];
+    if (k === 'ruler') { this.ruled = !this.ruled; this.shut(); return this.mark(); }
+    if (this.conf.sel === k) return this.card ? this.shut() : this.settings(k);
+    const was = this.card; this.conf.sel = k; this.mark(); this.key = null; if (was) { this.shut(true); this.settings(k); } else this.draw(0);
+  }
+  shut(on) { const c = this.card; if (!c) return; this.moving = on; c.close(); this.moving = false; }
+  settings(k) {
+    const H = this.o.host; if (!H) return; const t = this.tools[k], n = this.cells.get(k), root = this.hold = this.hold || H.make(), z = H.z || 1;
+    H.lift && H.lift(true); D.cardHost = { root }; clearTimeout(this.late); this.out.glide(0, 200);
+    const at = () => { const p = n.at, x = p.x / z, y = p.y / z, q = 44 / z; return { left: x, right: x + q, top: y, bottom: y + q }; }, side = { b: 'below', t: 'above', l: 'left', r: 'right' }[this.conf.side || 'b'];
+    D.toolCard(t, null, side, { at, refresh: () => { n.b.querySelector('.art').outerHTML = this.art(t); this.key = null; }, closed: () => { this.card = null; H.lift && !this.moving && H.lift(false); D.cardHost = null; removeEventListener('pointerdown', this.away, true); const c = this.conf; if (!this.moving) setTimeout(() => { if (this.conf === c && !this.card) { this.key = null; this.draw(0); } }, 200); } });
+    this.card = D.openKey('card'); this.away = e => { if (root.contains(e.target) || this.top.contains(e.target)) return; for (const p of [...D.popups]) p.close(); }; addEventListener('pointerdown', this.away, true);
+  }
+  mark() { for (const [k, n] of this.cells) { const on = k === this.conf.sel || k === 'ruler' && !!this.ruled; if (on && !n.b.classList.contains('on')) { const m = n.b.querySelector('.mark'); m && D.pop(m, 0.6, 0.28, 0.75); } n.b.classList.toggle('on', on); n.b.setAttribute('aria-pressed', on); } }
   // conf: { items, x, y (the pill's middle), vert, side: where the drawer hangs ('b', 't', 'l', 'r'), sel }
   to(conf, o = {}) {
-    const turn = this.conf && !this.conf.vert !== !conf.vert; conf = this.conf = { ...conf }; const n = conf.items.length, L = n * 44, v = conf.vert, d = o.d || 0;
-    const mid = i => { const q = (i - (n - 1) / 2) * 44; return v ? { x: conf.x - 22, y: conf.y + q - 22 } : { x: conf.x + q - 22, y: conf.y - 22 }; };
+    for (const p of this.card ? [...D.popups] : []) p.close(); this.ruled = false; const turn = this.conf && !this.conf.vert !== !conf.vert; conf = this.conf = { ...conf }; const n = conf.items.length, L = n * 44 + 1, v = conf.vert, d = o.d || 0;
+    const mid = i => { const q = 22 + i * 44 + (conf.items[i] === 'plus' ? 1 : 0) - L / 2; return v ? { x: conf.x - 22, y: conf.y + q - 22 } : { x: conf.x + q - 22, y: conf.y - 22 }; };
     S.put(this.pill, { x: conf.x - (v ? 22 : L / 2), y: conf.y - (v ? L / 2 : 22), w: v ? 44 : L, h: v ? L : 44, o: 1 }, { d, spring: [0.5, 0.78] });
     for (const [k, c] of this.cells) if (!conf.items.includes(k)) {   // flies away, to the side it's nearer
       this.cells.delete(k); const left = c.at.x + 22 < conf.x; c.b.classList.remove('on');
@@ -91,26 +118,33 @@ S.Bar = class {
       c.b.classList.toggle('turn-r', !!v && conf.side === 'r'); c.b.classList.toggle('turn-l', !!v && conf.side === 'l');   // down a side the tips point into the page
       c.b.classList.toggle('rule', k === 'plus' && i > 0); c.b.classList.toggle('vert', !!v);
     });
-    this.mark(); this.draw(conf, d + (o.drawer == null ? 320 : o.drawer));
+    this.mark(); const side = conf.side || 'b', wait = d + (o.drawer == null ? 320 : o.drawer);
+    if (side !== this.side) { this.out.go(0, 0.16, 1); const go = this.turning = setTimeout(() => { if (this.turning !== go) return; this.side = side; this.pill.dataset.side = side; this.out.x = 0; this.key = null; this.draw(0); }, calm() ? 0 : Math.max(wait, 240)); }
+    else { clearTimeout(this.turning); this.turning = 0; this.draw(this.out.to ? 0 : wait); }
   }
-  off(to) { this.conf = null; S.put(this.pill, to); this.hide(); }
-  hide() { const q = this.drawer; if (!q) return; this.drawer = null; S.put(q.in, q.away, { spring: [0.24, 1] }); setTimeout(() => q.remove(), 260); }
-  draw(conf, d) {
-    this.hide(); const t = this.tools[conf.sel], side = conf.side || 'b'; if (!t || !(t.colors || t.modes) || conf.bare) return;
-    const q = el('sc-dw ' + side), n = q.in = el('sc-drawer'), v = side === 'l' || side === 'r'; q.append(n); this.under.append(q);
-    const fill = () => { n.querySelectorAll(':scope > :not(.pl)').forEach(c => c.remove());
-      const add = (cls, html, label, on, act) => { const b = el('sc-dc ' + cls + (on ? ' on' : ''), html, 'button'); b.type = 'button'; b.tabIndex = -1; b.setAttribute('aria-label', label); b.setAttribute('aria-pressed', on); b.addEventListener('click', act); D.press(b, 1.08); n.append(b); };
-      if (t.modes) for (const m of t.modes) add('mode', `<span>${m}</span>`, m, m === t.mode, () => { t.mode = m; fill(); });
+  off(to) { this.shut(); this.conf = null; S.put(this.pill, to); this.out.go(0, 0.204, 0.92); }
+  // What the tool in hand needs most. Another tool's crossfades in while the drawer's ends slide to fit it.
+  draw(d) {
+    if (this.card) return;
+    const conf = this.conf, t = conf && this.tools[conf.sel], n = this.dr; if (!conf || this.turning && this.side !== (conf.side || 'b')) return; clearTimeout(this.late);
+    if (!t || !(t.colors || t.modes) || conf.bare) { this.key = null; return this.out.go(0, 0.204, 0.92); }
+    const fill = () => { n.innerHTML = '';
+      const sec = el('sc-sec'), add = (to, cls, html, label, on, act) => { const b = el('sc-dc ' + cls + (on ? ' on' : ''), html, 'button'); b.type = 'button'; b.tabIndex = -1; b.setAttribute('aria-label', label); b.setAttribute('aria-pressed', on); b.addEventListener('click', e => { act(); this.picked = b.dataset.v; fill(); }); b.dataset.v = label; D.press(b, 1.08); to.append(b); if (on && this.picked === label) { this.picked = null; D.pop(b.firstChild, 0.8, 0.28, 0.75); } };
+      n.append(sec);
+      if (t.modes) { sec.classList.add('modes'); for (const m of t.modes) { add(sec, 'mode', `<i></i><span>${m}</span>`, m, m === t.mode, () => { t.mode = m; const a = this.cells.get(conf.sel); if (a) a.b.querySelector('.art').outerHTML = this.art(t); }); S.round(sec.lastChild.firstChild, 15); } }
       else {
-        for (const c of t.colors) add('', `<span class="ringed"></span><i style="background:${c}"></i>`, 'Color', c === t.c, () => { t.c = c; fill(); const a = this.cells.get(conf.sel); if (a) a.b.querySelector('.art').outerHTML = this.art(t); this.o.onink && this.o.onink(t); });
-        n.append(el('sc-rule'));
-        for (const z of t.sizes) add('size', `<span class="ringed"></span><i style="width:${dot(z) * 0.72}px;height:${dot(z) * 0.72}px;background:${t.c}"></i><small>${z}</small>`, z + ' millimeters', z === t.size, () => { t.size = z; fill(); });
+        for (const c of t.colors) add(sec, '', `<i class="ringed"></i><svg class="disc" viewBox="0 0 21.7 21.7"><circle cx="10.85" cy="10.85" r="10.85" fill="${c}"/><circle cx="10.85" cy="10.85" r="10.35"/></svg>`, 'Color ' + c, c === t.c, () => { t.c = c; const a = this.cells.get(conf.sel); if (a) a.b.querySelector('.art').outerHTML = this.art(t); this.o.onink && this.o.onink(t); });
+      }
+      if (t.sizes) {
+        n.append(el('sc-rule')); const two = el('sc-sec'); n.append(two);
+        for (const z of t.sizes) add(two, 'size', `<i class="ringed"></i>${D.dot(t, z, 0.61)}<small>${z}</small>`, z + ' millimeters', z === t.size, () => { t.size = z; });
       } };
-    S.plate(n, 17, 'low'); fill();
-    const w = q.offsetWidth, h = q.offsetHeight, { x, y } = conf;
-    q.style.left = (side === 'r' ? x + 22 : side === 'l' ? x - 22 - w : x - w / 2) + 'px'; q.style.top = (side === 'b' ? y + 22 : side === 't' ? y - 22 - h : y - h / 2) + 'px';
-    q.away = { b: { x: 0, y: -h }, t: { x: 0, y: h }, r: { x: -w, y: 0 }, l: { x: w, y: 0 } }[side];
-    S.now(n, q.away); S.put(n, { x: 0, y: 0 }, { d, spring: [0.34, 0.72] }); this.drawer = q;
+    const long = () => this.pill.dataset.side && /[lr]/.test(this.side) ? n.offsetHeight : n.offsetWidth;
+    if (this.key !== conf.sel) {
+      const swap = this.key && this.out.x > 0.5; this.key = conf.sel; fill(); const w = long() || this.span.x;
+      if (swap) { this.span.go(w, 0.34, 0.76); n.animate([{ opacity: 0 }, { opacity: 1 }], 160); } else this.span.x = this.span.to = w;
+    }
+    const open = () => { if (this.conf === conf) this.out.go(1, 0.34, 0.76); }; if (d && !calm()) this.late = setTimeout(open, d); else open();
   }
 };
 
@@ -126,7 +160,7 @@ S.mount = (row, def) => {
   def.build(s);
   const steps = def.steps || [], n = steps.length; let dots = [], cap, back, next;
   s.go = (i, first) => {
-    if (i === s.i) return; const from = s.i; s.i = i; s.run++;
+    if (i === s.i && !s.loose) return; s.loose = false; const from = s.i; s.i = i; s.run++;
     def.step(s, i, from); if (calm() && !first) world.animate([{ opacity: 0.2 }, { opacity: 1 }], 240);
     if (!n) return; dots.forEach((d, j) => { d.classList.toggle('on', j === i); d.setAttribute('aria-current', j === i ? 'step' : 'false'); });
     back.inert = i === 0; back.classList.toggle('off', i === 0);
@@ -135,7 +169,7 @@ S.mount = (row, def) => {
   };
   if (n) {
     const turn = by => s.i >= 0 && s.go((s.i + by + n) % n);
-    const tab = (cls, name, label, by) => { const b = el('sc-tab ' + cls, `<span class="face">${icon(name, 18, 2.6)}</span>`, 'button'); b.type = 'button'; b.setAttribute('aria-label', label); b.addEventListener('click', () => turn(by)); S.plate(b.firstChild, 14); clip.append(b); return b; };
+    const tab = (cls, name, label, by) => { const b = el('sc-tab ' + cls, `<span class="face">${icon(name, 15)}</span>`, 'button'); b.type = 'button'; b.setAttribute('aria-label', label); b.addEventListener('click', () => turn(by)); S.plate(b.firstChild, 14); clip.append(b); return b; };
     back = tab('back', 'back', 'Previous', -1); next = tab('next', 'right', 'Next', 1);
     const foot = el('sc-foot'); cap = el('sc-cap'); cap.setAttribute('aria-live', 'polite'); const dd = el('sc-dots');
     dots = steps.map((t, j) => { const b = el('', '<i></i>', 'button'); b.type = 'button'; b.setAttribute('aria-label', `${j + 1} of ${n}: ${t}`); b.addEventListener('click', () => s.i >= 0 && s.go(j)); dd.append(b); return b; });
@@ -150,6 +184,8 @@ S.mount = (row, def) => {
   s.start = () => { if (s.i < 0) s.go(0, true); };
   return s;
 };
+// What a toolbar's settings open in: the scene's own space, z times as large as its points, more of it below.
+S.host = (into, z = 1, more = 0) => ({ z, make: () => { const r = el('dd', '<div class="d-pops"></div>'); into.append(r); if (z !== 1) { r.style.width = r.style.height = 100 / z + '%'; r.style.height = (into.clientHeight + more) / z + 'px'; r.style.transform = `scale(${z})`; } return r; } });
 // A finger on a part: dx and dy in the stage's points.
 S.drag = (s, n, o) => {
   n.dataset.drag = ''; let g = null;

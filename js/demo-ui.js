@@ -1,5 +1,5 @@
 // Notewheel site: the demo's controls, laid out and timed as the app's note editor. The nav pill, the
-// toolbar and the drawer that hangs from it, each tool's card, the utilities, the menus, the pages.
+// toolbar and the drawer that hangs from it, each tool's card, the utilities, the menus.
 (() => {
 'use strict';
 const D = window.NotewheelDemo, { el, icon, button, art } = D;
@@ -17,23 +17,25 @@ const make = k => ({ id: ++tid, k, ...{
   lasso: { name: 'Lasso', mode: 'Freehand', takes: new Set(['Ink', 'Highlighter', 'Images', 'Files', 'Shapes', 'Text']), acts: true, hideUI: true, dup: true, add: false, prev: false },
   laser: { name: 'Laser Pointer' },
   ruler: { name: 'Ruler' },
-  photo: { name: 'Add Photo', act: 1 }, page: { name: 'Add Page', act: 1 },
+  photo: { name: 'Add Photo', act: 1 },
 }[k] });
-D.fresh = () => { D.tools = ['pen', 'pencil', 'highlighter', 'eraser', 'lasso', 'ruler', 'photo', 'page'].map(make); D.tool = D.tools[0]; D.lastInk = D.tool; };
+D.fresh = () => { for (const p of [...D.popups]) p.close(true); D.cardHost = null; D.tools = ['pen', 'pencil', 'highlighter', 'eraser', 'lasso', 'ruler', 'photo'].map(make); D.tool = D.tools[0]; D.lastInk = D.tool; };
 D.fresh();
 const inky = t => !!t.c;
-const artOf = (t, h) => art(t.k === 'eraser' && t.mode === 'Partial' ? 'eraserPartial' : t.k, t.c, h);
+const artOf = (t, h) => art(t.k === 'eraser' && t.mode === 'Partial' ? 'eraserPartial' : t.k, D.shown(t.c), h);
 D.artOf = artOf;
 const dotOf = t => Math.max(3.5, Math.min(21, 3.5 + 17.5 * Math.log(t / 0.2) / Math.log(40)));
 D.dotOf = dotOf;
 const dot = (t, size, k = 1) => {       // drawn, as a box this small would be rounded to whole pixels; its row is always as tall
   const d = dotOf(size) * k, S = k < 1 ? 13 : 22, rub = t.k === 'eraser', w = Math.min(2.5, Math.max(1.2, 0.16 * d));
-  return `<svg class="dot" width="${S}" height="${S}" viewBox="${-S / 2} ${-S / 2} ${S} ${S}" aria-hidden="true"><circle r="${((rub ? d - w : d - 0.5) / 2).toFixed(2)}" style="${rub ? `fill:none;stroke:var(--d-ink3);stroke-width:${w}` : `fill:${t.c || 'var(--d-ink)'};stroke:rgba(128,128,128,.35);stroke-width:.5`}"/></svg>`;
+  return `<svg class="dot" width="${S}" height="${S}" viewBox="${-S / 2} ${-S / 2} ${S} ${S}" aria-hidden="true"><circle r="${((rub ? d - w : d - 0.5) / 2).toFixed(2)}" style="${rub ? `fill:none;stroke:var(--d-ink3);stroke-width:${w}` : `fill:${D.shown(t.c) || 'var(--d-ink)'};stroke:rgba(0,0,0,.12);stroke-width:.5`}"/></svg>`;
 };
-const rectOf = n => () => n.getBoundingClientRect();
+D.dot = dot;
+// Where n is, in the points of what its popup hangs in.
+const rectOf = n => () => { const r = n.getBoundingClientRect(), R = D.cardHost && D.cardHost.root; if (!R) return r; const b = R.getBoundingClientRect(), k = b.width / R.clientWidth; return { left: (r.left - b.left) / k, right: (r.right - b.left) / k, top: (r.top - b.top) / k, bottom: (r.bottom - b.top) / k }; };
 const trim = v => String(+v.toFixed(2));
 
-let chrome, nav, title, bar, cells, drawerIn, barSurface, util, undoB, redoB, pct, lockB, zoomB, lassoBar, moreB, pageNo, tray;
+let chrome, nav, title, bar, cells, drawerIn, barSurface, util, undoB, redoB, pct, lockB, zoomB, lassoBar, moreB, centerB, outB, inB, tray;
 const P = D.parts = {};
 
 // ---------- The pills ----------
@@ -41,12 +43,11 @@ function build() {
   shown = null; out.x = out.to = out.v = 0; out.on = false;
   chrome = el('d-chrome'); D.root.append(chrome);
   const pill = (cls, label) => { const p = el('d-pill ' + cls); p.setAttribute('role', 'toolbar'); p.setAttribute('aria-label', label); chrome.append(p); D.surface(p, D.pillShape); return p; };
-  const cell = (p, ic, label, act, cls = '') => { const b = button('d-cell ' + cls, icon(ic, 23), label, act); p.append(b); return b; };
-  // × | page | title
+  const cell = (p, ic, label, act, cls = '') => { const b = button('d-cell ' + cls, icon(ic, ic === 'camera' || ic === 'text' ? 16 : undefined), label, act); p.append(b); return b; };
+  // × | title: an infinite note has no pages
   nav = P.nav = pill('d-nav', 'Note');
   P.close = cell(nav, 'close', 'Close the demo', () => D.leave()); nav.append(el('d-rule'));
-  P.pages = button('d-cell d-pageb', icon('page', 19, 2.300) + '<small>page 1</small>', 'All pages', () => D.pagesMenu(true)); pageNo = P.pages.querySelector('small'); nav.append(P.pages, el('d-rule'));
-  title = el('d-title', '<span>Newton’s Laws</span>'); nav.append(title);
+  title = el('d-title', '<span>Notewheel</span>'); nav.append(title);
   title.setAttribute('role', 'button'); title.tabIndex = 0; title.setAttribute('aria-label', 'Rename the note');
   const rename = () => { if (title.querySelector('input')) return; D.closePopups(); const w = title.firstChild, i = el('', null, 'input'); i.value = w.textContent; i.maxLength = 60; i.setAttribute('aria-label', 'Title'); w.hidden = true; title.append(i); title.classList.remove('cut'); i.focus(); i.select(); i.onblur = () => { if (i.value.trim()) w.textContent = i.value.trim(); i.remove(); w.hidden = false; layout(); }; i.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') i.blur(); else if (e.key === 'Escape') { i.value = ''; i.blur(); } }; };
   title.onclick = rename; title.onkeydown = e => { if (e.target === title && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); rename(); } };
@@ -54,7 +55,7 @@ function build() {
   // The toolbar: its outline is one with the drawer's.
   bar = P.bar = el('d-bar'); bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Tools'); chrome.append(bar);
   barSurface = D.surface(bar, null); bar.querySelector('.d-surface').classList.add('hangs');
-  tray = el('d-tray', '<svg><defs><linearGradient id="d-seam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".2"/><stop offset=".4" stop-color="#000" stop-opacity=".07"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient></defs><path/><rect height="7" y="44" fill="url(#d-seam)"/></svg>'); bar.append(tray);
+  tray = el('d-tray', '<svg><defs>' + D.seam('d-seam') + '</defs><path/><rect height="8" y="44" fill="url(#d-seam)"/></svg>'); barSurface.box.querySelector('.fl').prepend(tray);   // under the rim, so the drawer's own edge stays bright
   drawerIn = el('d-drawer'); bar.append(drawerIn);
   cells = el('d-tools'); bar.append(cells); bar.append(el('d-pull')); swipes();
   D.root.addEventListener('pointerdown', () => clearTimeout(asleep), true); for (const k of ['pointerup', 'pointercancel']) D.root.addEventListener(k, () => D.full && sleep(2), true);
@@ -64,18 +65,18 @@ function build() {
   cell(util, 'clip', 'Add File', () => D.pickPicture());
   cell(util, 'text', 'Text', (e, b) => D.toggle('text', () => menu(b, 'text', [['text', 'Add Text', () => D.addText()], ['page', 'Edit PDF', () => {}, true], ['function', 'Math', () => inApp('function', 'Math boxes are in the app')]], { side: 'left', w: 220 })));
   cell(util, 'share', 'Export', () => inApp('share', 'Export makes a PDF, in the app'));
-  cell(util, 'calc', 'Calculator', () => inApp('calc', 'The calculator is in the app'));
   cell(util, 'mic', 'Record', () => inApp('mic', 'Recording is in the app'));
   cell(util, 'gear', 'Settings', () => inApp('gear', 'Settings are in the app'));
   const u = P.undo = pill('d-undo', 'Undo and redo'); undoB = cell(u, 'undo', 'Undo', () => D.step(-1)); redoB = cell(u, 'redo', 'Redo', () => D.step(1));
   zoomB = P.zoom = pill('d-zoom', 'Zoom');
-  cell(zoomB, 'zoomOut', 'Zoom out', () => D.zoomStep(-1)); cell(zoomB, 'zoomIn', 'Zoom in', () => D.zoomStep(1)); pct = el('d-pct', '100%'); zoomB.append(pct);
-  lockB = cell(zoomB, 'unlock', 'Lock the zoom', () => { D.locked = !D.locked; lockB.classList.toggle('on', D.locked); lockB.setAttribute('aria-pressed', D.locked); lockB.innerHTML = icon(D.locked ? 'lock' : 'unlock', 23); if (D.locked) D.pop(lockB.firstChild, 0.8, 0.28, 0.75); });
+  outB = cell(zoomB, 'zoomOut', 'Zoom out', () => D.zoomStep(-1)); inB = cell(zoomB, 'zoomIn', 'Zoom in', () => D.zoomStep(1)); pct = el('d-pct', '100%'); zoomB.append(pct);
+  lockB = cell(zoomB, 'unlock', 'Lock the zoom', () => { D.locked = !D.locked; lockB.classList.toggle('on', D.locked); lockB.setAttribute('aria-pressed', D.locked); lockB.innerHTML = icon(D.locked ? 'lock' : 'unlock'); if (D.locked) D.pop(lockB.firstChild, 0.8, 0.28, 0.75); });
+  centerB = cell(zoomB, 'plus', 'Go to the center', () => D.toCenter()); centerB.innerHTML = '<svg width="18" height="18" viewBox="-9 -9 18 18" aria-hidden="true"><path d="M-5 -8V8M0 -8V8M5 -8V8M-8 -5H8M-8 0H8M-8 5H8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".4"/><circle r="3" fill="currentColor"/></svg>';
   // The lasso's bar
   lassoBar = P.lasso = pill('d-lasso', 'Lasso');
   cell(lassoBar, 'gear', 'Lasso settings', (e, b) => D.toggle('card', () => toolCard(lassoTool(), b, 'above'))); lassoBar.append(el('d-rule'));
   for (const m of ['Freehand', 'Rectangle']) { const b = cell(lassoBar, m === 'Freehand' ? 'lasso' : 'rectLasso', m, () => { lassoTool().mode = m; D.refresh(); }); b.dataset.mode = m; }
-  lassoBar.append(el('d-rule')); cell(lassoBar, 'check', 'Done', () => D.lassoDone(), 'go');
+  lassoBar.append(el('d-rule')); cell(lassoBar, 'check', 'Done', () => D.lassoDone(), 'go').querySelectorAll('path').forEach(p => p.setAttribute('stroke-width', 3.2));
   lassoBar.inert = true;
   new ResizeObserver(layout).observe(D.root);
   D.placeNotice = n => { n.style.top = (parseFloat(bar.style.top) + 44 + (D.tool && hangs(D.tool) && !tucked ? 36 : 0) + 10) + 'px'; };
@@ -84,15 +85,15 @@ function build() {
 const lassoTool = () => D.tools.find(t => t.k === 'lasso') || (D.tool.k === 'lasso' ? D.tool : D.tools[0]);
 function inApp(ic, words) { D.closePopups(); D.notice(ic, words); }
 function syncUndo() { if (undoB) { undoB.disabled = !D.canUndo(); redoB.disabled = !D.canRedo(); } }
-D.syncView = (percent, page) => { const t = percent + '%', n = 'page ' + page; if (pct.textContent !== t) pct.textContent = t; if (pageNo.textContent !== n) pageNo.textContent = n; };
+D.syncView = (percent, centered, less, more) => { const t = percent + '%'; if (pct.textContent !== t) pct.textContent = t; centerB.disabled = centered; outB.disabled = !less; inB.disabled = !more; };
 
 // ---------- Layout: the app's margins and gaps; a narrow window gives the toolbar its own row ----------
 function layout() {
   if (!D.root) return;
   const W = D.root.clientWidth, m = W < 600 ? 12 : 24, top = W < 600 ? 10 : 16;
   const whole = D.tools.length * 44 + 45, TW = Math.min(whole, W - 2 * m), full = title.firstChild.scrollWidth + 32;
-  const room = W - 2 * m - 44 - 7 - TW - 7 - 90, row2 = room < 90;
-  const tw = Math.min(full, row2 ? W - 2 * m - 51 - 90 : room), navW = 90 + tw;
+  const room = W - 2 * m - 44 - 7 - TW - 7 - 45, row2 = room < 90;
+  const tw = Math.min(full, row2 ? W - 2 * m - 51 - 45 : room), navW = 45 + tw;
   title.style.width = tw + 'px'; title.classList.toggle('cut', tw < full - 1);
   D.root.style.setProperty('--d-m', m + 'px'); D.root.style.setProperty('--d-top', top + 'px');
   bar.style.width = TW + 'px'; bar.style.top = (row2 ? top + 51 : top) + 'px';
@@ -105,13 +106,13 @@ function layout() {
 function refill() {
   cells.innerHTML = ''; const strip = el('d-strip'); cells.append(strip);
   for (const t of D.tools) {
-    const b = button('d-tool' + (t.act ? ' act' : ' art-' + t.k), t.act ? icon(t.k === 'photo' ? 'photoPlus' : 'pagePlus', 23) : '<i class="mark"></i>' + artOf(t, t.k === 'lasso' ? 46 : 40.25), t.name, () => { if (b.held) b.held = 0; else tapTool(t, b); });
+    const b = button('d-tool' + (t.act ? ' act' : ' art-' + t.k), t.act ? icon('photoPlus') : '<i class="mark"></i>' + artOf(t, t.k === 'lasso' ? 47.1 : 41.25), t.name, () => { if (b.held) b.held = 0; else tapTool(t, b); });
     b.title = t.name; t.b = b; strip.append(b);
     const menuOf = () => D.toggle('hold', () => menu(b, 'hold', [...(t.act ? [] : [['duplicate', 'Duplicate', () => { const n = { ...t, id: ++tid, colors: t.colors && t.colors.slice(), sizes: t.sizes && t.sizes.slice(), takes: t.takes && t.takes.size ? new Set(t.takes) : t.takes }; D.tools.splice(D.tools.indexOf(t) + 1, 0, n); refill(); layout(); }, /lasso|ruler/.test(t.k) || crowded(t.k)]]), ['trash', 'Remove from Toolbar', () => { if (D.tools.length < 2) return; D.tools.splice(D.tools.indexOf(t), 1); if (D.tool === t) D.pick(D.tools.find(x => !x.act && x.k !== 'ruler') || D.tool); refill(); layout(); }]], { w: 250 })); let w8 = 0;
     b.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); if (!b.held && !D.openKey('hold')) menuOf(); });
     b.addEventListener('pointerdown', e => { b.held = 0; clearTimeout(w8); if (e.pointerType !== 'mouse') w8 = setTimeout(() => { b.held = 1; menuOf(); }, 450); }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(k, () => clearTimeout(w8));
   }
-  cells.append(el('d-rule')); const add = button('d-tool act plus', icon('plusCircle', 31, 1.700), 'Insert, or add a tool', (e, b) => D.toggle('insert', () => insertPopup(b))); cells.append(add);
+  cells.append(el('d-rule')); const add = button('d-tool act plus', icon('plusCircle', 28), 'Insert, or add a tool', (e, b) => D.toggle('insert', () => insertPopup(b))); cells.append(add);
   D.refresh();
 }
 D.refill = () => { refill(); layout(); };
@@ -119,7 +120,6 @@ const crowded = k => !/^(pen|pencil)$/.test(k) && D.tools.filter(t => t.k === k)
 function tapTool(t, b) {
   D.hideActions();
   if (t.k === 'photo') return D.toggle('photo', () => photoPopup(b));
-  if (t.k === 'page') return D.toggle('page', () => menu(b, 'page', [['pagesAfter', 'Insert Page After', () => D.insertPage(1)], ['pagesBefore', 'Insert Page Before', () => D.insertPage(0)], ['camera', 'Scan Pages', () => inApp('camera', 'Scan Pages uses the iPad’s camera')]], { w: 230 }));
   if (t.k === 'ruler') { D.closePopups(); D.toggleRuler(); return D.refresh(); }
   const card = D.openKey('card');
   if (D.tool === t) { if (card) { card.close(); } else { D.closePopups(); toolCard(t, b); } return; }
@@ -136,7 +136,7 @@ D.refresh = () => {
   for (const t of D.tools) {
     if (t.act) continue; const on = marked(t), b = t.b, was = b.classList.contains('on');
     b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
-    const k = t.k + t.c + t.mode; if (b.dataset.k !== k) { b.dataset.k = k; const o = b.querySelector('.art'); const n = el('', artOf(t, t.k === 'lasso' ? 46 : 40.25)).firstChild; o.replaceWith(n); }
+    const k = t.k + t.c + t.mode; if (b.dataset.k !== k) { b.dataset.k = k; const o = b.querySelector('.art'); const n = el('', artOf(t, t.k === 'lasso' ? 47.1 : 41.25)).firstChild; o.replaceWith(n); }
     const mk = b.firstChild;
     if (on && !was) D.pop(mk, 0.6, 0.28, 0.75); else if (!on && was && !D.calm()) mk.animate([{ opacity: 1, transform: 'none', visibility: 'visible' }, { opacity: 0, transform: 'scale(.6)', visibility: 'visible' }], { duration: 180, easing: 'ease-out' });
     if (on && !was && t !== D.tools[0]) b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: D.calm() ? 'auto' : 'smooth' });
@@ -160,12 +160,12 @@ function swipes() {
     if (!s.on) { if (Math.abs(dx) > 16 && Math.abs(dx) >= Math.abs(dy)) return s = null; if (Math.abs(dy) < 16 || Math.abs(dy) < 1.2 * Math.abs(dx)) return; s.on = 1; s.y += Math.sign(dy) * 16; eat = 1; out.on = false; D.closePopups(); }
     const dt = Math.max(1, e.timeStamp - s.lt); s.v = s.v * 0.4 + (e.clientY - s.ly) / dt * 600; s.ly = e.clientY; s.lt = e.timeStamp; let o = s.from + (e.clientY - s.y) / 35.2; out.x = o > 1 ? 1 + (o - 1) * 0.55 / (1 + (o - 1) * 0.55) : Math.max(0, o); out.v = 0; hang();
   });
-  const end = e => { if (!s || e.pointerId !== s.id) return; const q = s; s = null; if (!q.on) return; if (e.timeStamp - q.lt > 80) q.v = 0; tucked = out.x + q.v * 0.5 / 35.2 < 0.5; out.to = -1; drawer(); };
+  const end = e => { if (!s || e.pointerId !== s.id) return; const q = s; s = null; if (!q.on) return; if (e.timeStamp - q.lt > 80) q.v = 0; const v = q.v / 35.2; tucked = out.x + v * 0.5 < 0.5; if (tucked) { out.toss(v); drawer(); } else { out.to = -1; drawer(); out.v = 12 * Math.tanh(v / 12); } };
   addEventListener('pointerup', bar.onlift = e => bar.isConnected ? end(e) : (removeEventListener('pointerup', bar.onlift), removeEventListener('pointercancel', bar.onlift))); addEventListener('pointercancel', bar.onlift);
   bar.addEventListener('click', e => { if (eat) { eat = 0; e.stopPropagation(); e.preventDefault(); } }, true);
 }
 function fit() {
-  const room = bar.offsetWidth - 88 + 35;
+  const room = D.longest(bar.offsetWidth);
   for (const s of drawerIn.querySelectorAll('.sec.run')) { const n = s.children.length, sides = drawerIn.querySelectorAll('.sec.run').length, most = Math.max(2, Math.floor((room - 1) / sides / 35.2)); s.style.width = Math.min(n, Math.min(4, most)) * 35.2 + 'px'; }
   let w = 0; for (const s of drawerIn.children) w += s.offsetWidth; want = w || want; if (!span.on) span.x = span.to = want;
   hang();
@@ -177,8 +177,8 @@ function drawer(after) {
   if (shown !== key) {
     const swap = shown && out.x > 0.5; shown = key; drawerIn.innerHTML = '';
     const sec = (cls, list) => { const s = el('sec ' + cls); for (const b of list) s.append(b); drawerIn.append(s); return s; };
-    if (t.colors) sec('run', t.colors.map(c => { const b = button('d-dc color', `<i class="ringed"></i><i class="disc" style="background:${c}"></i>`, 'Color ' + c, (e, n) => t.c === c ? D.toggle('picker', () => D.colorPicker(rectOf(n), c, v => { t.colors[t.colors.indexOf(t.c)] = v; t.c = v; D.refresh(); })) : (t.c = c, D.closePopups(), D.refresh())); b.dataset.v = c; return b; }));
-    const sizes = () => { if (t.sizes) { if (drawerIn.children.length) drawerIn.append(el('d-rule low')); sec('run', t.sizes.map(w => { const b = button('d-dc size', '', trim(w) + ' mm', (e, n) => t.w === w ? D.toggle('thick', () => thickness(rectOf(n), t)) : (t.w = w, D.closePopups(), D.refresh())); b.dataset.v = w; return b; })); } };
+    if (t.colors) sec('run', t.colors.map(c => { const b = button('d-dc color', `<i class="ringed"></i><svg class="disc" viewBox="0 0 21.7 21.7"><circle cx="10.85" cy="10.85" r="10.85" fill="${D.shown(c)}"/><circle cx="10.85" cy="10.85" r="10.35"/></svg>`, 'Color ' + c, (e, n) => t.c === c ? D.toggle('picker', () => D.colorPicker(rectOf(n), c, v => { t.colors[t.colors.indexOf(t.c)] = v; t.c = v; D.refresh(); })) : (t.c = c, D.closePopups(), D.refresh())); b.dataset.v = c; return b; }));
+    const sizes = () => { if (t.sizes) { if (drawerIn.children.length) drawerIn.append(el('d-rule low')); sec('run', t.sizes.map(w => { const b = button('d-dc size', '', trim(w) + ' mm', (e, n) => t.w === w ? D.toggle('thick', () => { const i = t.sizes.indexOf(w); thickness(rectOf(n), w, v => { t.sizes[i] = v; t.w = v; shown = null; D.refresh(); }); }) : (t.w = w, D.closePopups(), D.refresh())); b.dataset.v = w; return b; })); } };
     if (!t.mode) sizes();
     if (t.mode) { sec('modes', (t.k === 'eraser' ? ['Partial', 'Object'] : ['Freehand', 'Rectangle']).map(m => { const b = button('d-dm', `<i></i><span>${m}</span>`, m, () => { t.mode = m; D.refresh(); }); b.dataset.v = m; D.clip(b.firstChild, 15); return b; })); sizes(); }
     for (const s of drawerIn.querySelectorAll('.run')) { const f = () => s.style.setProperty('--fade', `${s.scrollLeft > 2 ? 8 : 0}px`) || s.style.setProperty('--fade2', `${s.scrollLeft < s.scrollWidth - s.clientWidth - 2 ? 8 : 0}px`); s.addEventListener('scroll', f, { passive: true }); requestAnimationFrame(f); s.addEventListener('wheel', e => { if (!e.deltaX && s.scrollWidth > s.clientWidth) { s.scrollLeft += e.deltaY; } }, { passive: true }); }
@@ -189,36 +189,28 @@ function drawer(after) {
     if (b.classList.contains('size')) b.innerHTML = `<i class="ringed"></i>${dot(t, +v, 0.61)}<small>${trim(+v)}</small>`;
     if (on && !was) { D.pop(b.firstChild, 0.8, 0.28, 0.75); const s = b.parentNode; if (s.scrollWidth > s.clientWidth) { const x = b.offsetLeft - s.offsetLeft, go = x < s.scrollLeft ? x : x + 35.2 > s.scrollLeft + s.clientWidth ? x + 35.2 - s.clientWidth : null; if (go != null) s.scrollTo({ left: go, behavior: D.calm() ? 'auto' : 'smooth' }); } }
   }
-  const to = covered || tucked ? 0 : 1; bar.classList.toggle('tucked', tucked && !covered); if (out.to !== to) out.go(to, ...(to ? [0.34, after ? 0.76 : 0.7] : [0.204, 0.92]));
+  const to = covered || tucked ? 0 : 1; bar.classList.toggle('tucked', tucked && !covered); if (out.to !== to) { if (covered) out.glide(0, 200); else out.go(to, ...(to ? [0.34, after ? 0.76 : 0.7] : [0.204, 0.92])); }
 }
 // The toolbar and its tray as one outline: the flares leave its underside, the floor's corners are round.
 function hang() {
-  if (!bar) return; const L = bar.offsetWidth, r = 22, h = 44, o = Math.max(0, out.x), drop = 35.2 * (o <= 1 ? o : 1 + (o - 1) * 0.5), w = Math.min(span.x, L - 53), a = (L - w) / 2, b = a + w, M = 14;
+  if (!bar) return; const L = bar.offsetWidth, o = Math.max(0, out.x), drop = 35.2 * (o <= 1 ? o : 1 + (o - 1) * 0.6), w = Math.min(span.x, D.longest(L)), M = 14;
   if (!L) return;
-  const q = (x, y) => `${(x + M).toFixed(2)} ${(y + M).toFixed(2)}`, arc = (x, y) => `A${r} ${r} 0 0 1 ${q(x, y)}`, D0 = Math.min(drop, 35.2);
-  const fl = Math.min(D0 * 0.5, 17, a - 4), fc = D0 * 0.83, f = h + drop, cr = Math.min(fc, w / 2);
-  let hung = '', low = '';
-  if (drop > 0.3) {
-    const y1 = f - fc, mid = Math.max(h, y1);
-    hung = `L${q(b + fl, h)}C${q(b + fl * 0.3, h)} ${q(b, h + (mid - h) * 0.25)} ${q(b, mid)}C${q(b, f - fc * 0.35)} ${q(b - cr * 0.35, f)} ${q(b - cr, f)}L${q(a + cr, f)}C${q(a + cr * 0.35, f)} ${q(a, f - fc * 0.35)} ${q(a, mid)}C${q(a, h + (mid - h) * 0.25)} ${q(a - fl * 0.3, h)} ${q(a - fl, h)}`;
-    low = `M${q(a - fl, h)}` + hung + 'Z';
-  }
-  barSurface.draw(`M${q(r, 0)}L${q(L - r, 0)}${arc(L, r)}${arc(L - r, h)}${hung}L${q(r, h)}${arc(0, r)}${arc(r, 0)}Z`);
-  const svg = tray.firstChild, path = svg.children[1], rect = svg.lastChild; path.setAttribute('d', low || 'M0 0'); rect.setAttribute('x', a - fl + M); rect.setAttribute('width', w + 2 * fl); rect.setAttribute('y', h + M);
+  const q = D.pocket(L, L / 2, w, o, 'b', M, M), svg = tray.firstChild, path = svg.children[1], rect = svg.lastChild, low = q.tray;
+  barSurface.draw(q.all, 44 + (low ? drop : 0), q.line); path.setAttribute('d', low || 'M0 0'); rect.setAttribute('x', M); rect.setAttribute('width', L); rect.setAttribute('y', 44 + M);
   rect.style.opacity = Math.min(1, drop / 12); svg.style.clipPath = svg.style.webkitClipPath = low ? `path('${low}')` : 'inset(100%)';
   if (D.calm() && calmOut !== out.to) { calmOut = out.to; if (out.to) for (const n of [tray, drawerIn]) n.animate([{ opacity: 0 }, {}], 200); }
   const k = Math.max(0, Math.min(1, (o - 0.3) / 0.6)); drawerIn.style.opacity = k; drawerIn.style.filter = k < 1 && !D.calm() ? `blur(${4.900 * (1 - k)}px)` : 'none'; drawerIn.style.visibility = k ? 'visible' : 'hidden'; drawerIn.style.translate = `0 ${drop - 35.2}px`;
 }
 
 // ---------- A tool's card ----------
-const head = (name, value, plus) => { const h = el('d-h', `<b>${name}</b>`); if (plus) h.append(button('d-plus', icon('plus', 15, 2.400), 'Add', plus)); h.append(el('v', value || '', 'span')); return h; };
+const head = (name, value, plus) => { const h = el('d-h', `<b>${name}</b>`); if (plus) h.append(button('d-plus', icon('plus', 15), 'Add', plus)); h.append(el('v', value || '', 'span')); return h; };
 const chips = (list, now, set, cls = '') => { const r = el('d-chips ' + cls); const draw = v => { for (const b of r.children) { const on = b.dataset.v === String(v); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } }; for (const [v, html, label] of list) { const b = button('d-chip', html || v, label || v, () => { draw(v); set(v); }); b.dataset.v = v; D.clip(b, 9); r.append(b); } draw(now); return r; };
 D.chips = chips;
 // The opacity bar: checkers to ink, a white-rimmed knob.
 D.opacityBar = (c, a, min, set) => {
-  const b = el('d-op', '<div class="track"><i></i></div><div class="knob"><i></i></div>'), [tr, k] = b.children; b.tabIndex = 0; b.setAttribute('role', 'slider'); b.setAttribute('aria-label', 'Opacity'); b.setAttribute('aria-valuemin', min * 100); b.setAttribute('aria-valuemax', 100);
+  const b = el('d-op', '<div class="track"><i></i></div><div class="knob"><svg width="20" height="34"><path d="' + D.shape(17.3, 31.3, 4, null, 1.35, 1.35) + '"/></svg></div>'), [tr, k] = b.children; b.tabIndex = 0; b.setAttribute('role', 'slider'); b.setAttribute('aria-label', 'Opacity'); b.setAttribute('aria-valuemin', min * 100); b.setAttribute('aria-valuemax', 100);
   D.clip(tr, 9); tr.firstChild.style.background = `linear-gradient(90deg, transparent, ${c})`;
-  const put = v => { a = Math.max(min, Math.min(1, v)); k.style.left = `calc(${(a - min) / (1 - min)} * (100% - 20px))`; k.firstChild.style.background = c; k.firstChild.style.opacity = a; b.setAttribute('aria-valuenow', Math.round(a * 100)); };
+  const put = v => { a = Math.max(min, Math.min(1, v)); k.style.left = `calc(${(a - min) / (1 - min)} * (100% - 20px))`; b.setAttribute('aria-valuenow', Math.round(a * 100)); };
   const at = e => { const r = b.getBoundingClientRect(); put(min + (1 - min) * (e.clientX - r.left - 10) / (r.width - 20)); set(a, false); };
   b.onpointerdown = e => { b.setPointerCapture(e.pointerId); b.classList.add('held'); at(e); }; b.onpointermove = e => b.classList.contains('held') && at(e); b.onpointerup = b.onpointercancel = () => { b.classList.remove('held'); set(a, true); };
   b.onkeydown = e => { const d = { ArrowLeft: -0.05, ArrowRight: 0.05 }[e.key]; if (d) { e.preventDefault(); put(a + d); set(a, true); } };
@@ -235,33 +227,34 @@ D.slider = (label, v, min, max, set, fmt) => {
 };
 const switches = (t, list) => { const g = el('d-switches'); for (const [k, name] of list) { const r = button('d-switch row', `<span>${name}</span><i></i>`, name, () => { t[k] = !t[k]; r.setAttribute('aria-checked', t[k]); }); r.setAttribute('role', 'switch'); r.setAttribute('aria-checked', !!t[k]); g.append(r); } return g; };
 D.sizeTiles = (t, list, now, set, label = trim) => {
-  const g = el('d-sizes'); const draw = v => { for (const b of g.children) b.classList.toggle('on', +b.dataset.v === v); };
-  for (const w of list) { const b = button('d-size', `<span>${dot(t, w)}</span><small>${label(w)}</small>`, trim(w) + ' mm', () => { draw(w); set(w); }); b.dataset.v = w; D.clip(b, 8); g.append(b); }
+  const g = el('d-sizes'); const draw = (v, one) => { one = one || [...g.children].find(b => +b.dataset.v === v); for (const b of g.children) b.classList.toggle('on', b === one); };
+  for (const w of list) { const b = button('d-size', `<span>${dot(t, w)}</span><small>${label(w)}</small>`, trim(w) + ' mm', (e, n) => { draw(w, n); set(w); }); b.dataset.v = w; D.clip(b, 8); g.append(b); }
   draw(now); return g;
 };
-function toolCard(t, b, side) {
+function toolCard(t, b, side, O) {
+  const again = () => O ? O.refresh() : D.refresh();
   const body = el('d-card'), box = el('');
   const fill = () => {
     box.innerHTML = '';
-    const name = button('d-name row', `<span>${t.name}</span>${icon('pencil', 12, 2.800)}`, 'Rename ' + t.name, () => { const i = el('', null, 'input'); i.value = t.name; i.maxLength = 24; i.setAttribute('aria-label', 'Name'); name.replaceWith(i); i.focus(); i.select(); D.clip(i, 15); const done = () => { if (i.value.trim()) t.name = i.value.trim(); t.b && (t.b.title = t.name); fill(); }; i.onblur = done; i.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') i.blur(); }; });
+    const name = button('d-name row', `<span>${t.name}</span>${icon('pencil', 11, 1.16)}`, 'Rename ' + t.name, () => { const i = el('', null, 'input'); i.value = t.name; i.maxLength = 24; i.setAttribute('aria-label', 'Name'); name.replaceWith(i); i.focus(); i.select(); D.clip(i, 15); const done = () => { if (i.value.trim()) t.name = i.value.trim(); t.b && (t.b.title = t.name); fill(); }; i.onblur = done; i.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') i.blur(); }; });
     const hd = el('d-head'); hd.append(name); box.append(hd);
     const S = (...n) => { const s = el('d-sec'); s.append(...n); box.append(s); return s; };
-    if (t.sizes) { const h = head('Thickness', trim(t.w) + ' mm', (e, n) => D.openKey('thick') || thickness(rectOf(n), t, true, fill)); const g = D.sizeTiles(t, t.sizes, t.w, w => { t.w = w; h.lastChild.textContent = trim(w) + ' mm'; D.refresh(); }); S(h, g); }
+    if (t.sizes) { const h = head('Thickness', trim(t.w) + ' mm', (e, n) => D.openKey('thick') || thickness(rectOf(n), t.w, v => { t.sizes.push(v); t.w = v; again(); fill(); })); const g = D.sizeTiles(t, t.sizes, t.w, w => { t.w = w; h.lastChild.textContent = trim(w) + ' mm'; again(); }); presets(g, t, () => { again(); fill(); }); S(h, g); }
     if (t.colors) {
-      const h = head('Color', '', (e, n) => D.openKey('picker') || D.colorPicker(rectOf(n), t.c, v => { if (!t.colors.includes(v)) t.colors.push(v); t.c = v; D.refresh(); fill(); }));
-      const g = el('d-colors'), now = button('d-now', `<i style="background:${t.c}"></i><span>${icon('pencil', 11, 2.800)}</span>`, 'Edit this color', (e, n) => D.openKey('picker') || D.colorPicker(rectOf(n), t.c, v => { const i = t.colors.indexOf(t.c); if (i >= 0) t.colors[i] = v; t.c = v; D.refresh(); fill(); }));
+      const h = head('Color', '', (e, n) => D.openKey('picker') || D.colorPicker(rectOf(n), t.c, v => { if (!t.colors.includes(v)) t.colors.push(v); t.c = v; again(); fill(); }));
+      const g = el('d-colors'), now = button('d-now', `<i style="background:${D.shown(t.c)}"></i><span>${icon('pencil', 9, 1.16)}</span>`, 'Edit this color', (e, n) => D.openKey('picker') || D.colorPicker(rectOf(n), t.c, v => { const i = t.colors.indexOf(t.c); if (i >= 0) t.colors[i] = v; t.c = v; again(); fill(); }));
       D.clip(now.firstChild, 13); g.append(now);
-      for (const c of t.colors) { const s = button('d-sw' + (c === t.c ? ' on' : ''), `<i style="background:${c}"></i>`, 'Color ' + c, () => { t.c = c; D.refresh(); fill(); }); D.clip(s.firstChild, 7); const ring = D.svg('svg', { class: 'sq', viewBox: '0 0 36.6 36.6' }); D.svg('path', { d: D.shape(34.6, 34.6, 10, null, 1, 1) }, ring); s.append(ring); g.append(s); }
+      for (const c of t.colors) { const s = button('d-sw' + (c === t.c ? ' on' : ''), `<i style="background:${D.shown(c)}"></i>`, 'Color ' + c, () => { t.c = c; again(); fill(); }); D.clip(s.firstChild, 7); const ring = D.svg('svg', { class: 'sq', viewBox: '0 0 36.6 36.6' }); D.svg('path', { d: D.shape(34.6, 34.6, 10, null, 1, 1) }, ring); s.append(ring); g.append(s); }
       S(h, g);
     }
     if (t.soft != null) { const n = ['HB', 'B', '2B', '3B', '4B']; S(head('Softness', n[t.soft]), chips(n.map(x => [x]), n[t.soft], v => { t.soft = n.indexOf(v); box.querySelectorAll('.d-h .v')[2].textContent = v; })); }
     else if (t.a != null) { const h = head('Opacity', Math.round(t.a * 100) + '%'); S(h, D.opacityBar(t.c, t.a, 0.1, v => { t.a = Math.round(v * 20) / 20; h.lastChild.textContent = Math.round(t.a * 100) + '%'; })); }
-    if (t.k === 'eraser') { S(head('Mode'), chips([['Partial'], ['Object']], t.mode, v => { t.mode = v; D.refresh(); fill(); })); S(head('Erases'), chips([['Ink'], ['All'], ['Highlights']], t.takes, v => { t.takes = v; }));
+    if (t.k === 'eraser') { S(head('Mode'), chips([['Partial'], ['Object']], t.mode, v => { t.mode = v; again(); fill(); })); S(head('Erases'), chips([['Ink'], ['All'], ['Highlights']], t.takes, v => { t.takes = v; }));
       if (t.mode === 'Partial') { const say = v => v > 99.5 ? 'Exact' : Math.round(v) + '%', h = head('Precision', say(t.fine)); S(h, D.slider('Precision', t.fine, 0, 100, v => { t.fine = v; h.lastChild.textContent = say(v); })); } }
     if (t.k === 'lasso') {
-      S(head('Mode'), chips([['Freehand', icon('lasso', 18) + '<span>Freehand</span>'], ['Rectangle', icon('rectLasso', 18) + '<span>Rectangle</span>']], t.mode, v => { t.mode = v; D.refresh(); }, 'tall'));
+      S(head('Mode'), chips([['Freehand', icon('lasso', 15, .88) + '<span>Freehand</span>'], ['Rectangle', icon('rectLasso', 15, .88) + '<span>Rectangle</span>']], t.mode, v => { t.mode = v; again(); }, 'tall'));
       const kinds = [['Ink', 'pencil'], ['Highlighter', 'line'], ['Images', 'photo'], ['Files', 'page'], ['Shapes', 'shapes'], ['Text', 'text']], h = head('Selects'), say = () => { h.lastChild.textContent = t.takes.size === 6 ? 'All' : t.takes.size + ' of 6'; }; say();
-      const pn = el('d-panel'); for (const [k, i] of kinds) { const r = button('d-row row', `${icon(i, 18)}<span>${k}</span><i class="tick"></i>`, k, () => { t.takes.has(k) ? t.takes.delete(k) : t.takes.add(k); r.classList.toggle('on'); r.setAttribute('aria-pressed', t.takes.has(k)); say(); }); r.classList.toggle('on', t.takes.has(k)); r.setAttribute('aria-pressed', t.takes.has(k)); r.lastChild.innerHTML = icon('check', 12, 3.400); pn.append(r); }
+      const pn = el('d-panel'); for (const [k, i] of kinds) { const r = button('d-row row', `${icon(i, 15, .72)}<span>${k}</span><i class="tick"></i>`, k, () => { t.takes.has(k) ? t.takes.delete(k) : t.takes.add(k); r.classList.toggle('on'); r.setAttribute('aria-pressed', t.takes.has(k)); say(); }); r.classList.toggle('on', t.takes.has(k)); r.setAttribute('aria-pressed', t.takes.has(k)); r.lastChild.innerHTML = icon('check', 9, 1.16); pn.append(r); }
       D.clip(pn, 12); S(h, pn);
     }
     if (t.st != null || t.k === 'lasso') {
@@ -269,19 +262,31 @@ function toolCard(t, b, side) {
       if (t.st != null) { const h = head('Stabilization', t.st + '%'), a = el('d-sec'); a.append(h, D.slider('Stabilization', t.st, 1, 100, v => { t.st = Math.round(v); h.lastChild.textContent = t.st + '%'; })); inn.append(a); }
       if (t.over != null) for (const [name, k, no, yes] of [['Layer', 'over', 'Behind Ink', 'Over Ink'], ['Caps', 'round', 'Flat', 'Round']]) { const a = el('d-sec'); a.append(head(name), chips([[no], [yes]], t[k] ? yes : no, v => { t[k] = v === yes; })); inn.append(a); }
       if (t.k === 'lasso') inn.append(switches(t, [['acts', 'Actions on select'], ['hideUI', 'Hide UI when moving'], ['dup', 'Duplicate button'], ['add', 'Additive selections'], ['prev', 'Switch to previous tool']]));
-      const bar2 = button('d-morebar row', icon('down', 15, 2.400), 'More settings', () => { const on = more.classList.toggle('open'); bar2.classList.toggle('open', on); bar2.setAttribute('aria-expanded', on); more.inert = !on; }); more.inert = true; bar2.setAttribute('aria-expanded', false); D.clip(bar2, 18);
+      const bar2 = button('d-morebar row', icon('down', 13), 'More settings', () => { const on = more.classList.toggle('open'); bar2.classList.toggle('open', on); bar2.setAttribute('aria-expanded', on); more.inert = !on; }); more.inert = true; bar2.setAttribute('aria-expanded', false); D.clip(bar2, 18);
       const s = S(more); s.classList.add('tight'); box.append(bar2);
     }
   };
   fill(); body.append(box);
-  D.popup(rectOf(b), body, { key: 'card', w: 280, label: t.name + ' settings', side: side || 'below', onclose: () => setTimeout(() => D.root && drawer(true), 200) }); drawer();
+  D.popup(O ? O.at : rectOf(b), body, { key: 'card', w: 280, label: t.name + ' settings', side: side || 'below', onclose: () => O ? O.closed() : setTimeout(() => D.root && drawer(true), 200) }); if (!O) drawer();
 }
-function thickness(at, t, adding, done) {
-  let v = t.w; const body = el('d-card thick'), h = head(adding ? 'New Thickness' : 'Thickness', trim(v) + ' mm'), pic = el('d-big'), was = t.sizes.indexOf(t.w);
-  const show = () => { pic.innerHTML = dot(t, v, 1.300); h.lastChild.textContent = trim(v) + ' mm'; }; show();
-  const nice = x => { const r = 0.2 * Math.pow(40, x); return r < 1 ? Math.round(r * 10) / 10 : Math.round(r * 2) / 2; };
-  body.append(h, pic, D.slider('Thickness', Math.log(v / 0.2) / Math.log(40), 0, 1, x => { v = nice(x); show(); if (!adding) { t.sizes[was] = v; t.w = v; } }));
-  D.popup(at, body, { key: 'thick', w: 240, label: 'Thickness', onclose: () => { if (adding && !t.sizes.includes(v)) { t.sizes.push(v); t.sizes.sort((a, b) => a - b); t.w = v; } else t.sizes = [...new Set(t.sizes)].sort((a, b) => a - b); D.refresh(); done && done(); } });
+D.toolCard = toolCard;
+// A thickness held: changed, copied or taken away.
+function presets(g, t, done) {
+  [...g.children].forEach((b, i) => { let w8 = 0, far; const open = () => { b.eat = 1; D.openKey('preset') || menu(b, 'preset', [['pencil', 'Edit', () => setTimeout(() => thickness(rectOf(b), t.sizes[i], v => { t.sizes[i] = v; t.w = v; done(); }))], ['duplicate', 'Duplicate', () => { t.sizes.splice(i + 1, 0, t.sizes[i]); done(); }, t.sizes.length > 27], ['trash', 'Delete', () => { const v = t.sizes.splice(i, 1)[0]; if (t.w === v && !t.sizes.includes(v)) t.w = t.sizes[Math.min(i, t.sizes.length - 1)]; done(); }, t.sizes.length < 2]], { red: 1, w: 200, stay: 'card' }); };
+    b.addEventListener('pointerdown', e => { b.eat = 0; far = [e.clientX, e.clientY]; clearTimeout(w8); w8 = setTimeout(open, 450); }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(k, () => clearTimeout(w8)); b.addEventListener('pointermove', e => { if (far && Math.hypot(e.clientX - far[0], e.clientY - far[1]) > 8) clearTimeout(w8); });
+    b.addEventListener('contextmenu', e => { e.preventDefault(); clearTimeout(w8); open(); }); b.addEventListener('click', e => { if (b.eat) { b.eat = 0; e.stopImmediatePropagation(); } }, true); });
+}
+
+// A thickness, set on a wedge: thin on its left, thick on its right, and kept with the check.
+function thickness(at, v, done) {
+  const body = el('d-thick'), w = el('d-wedge'), say = el('v', '', 'span'), id = 'dw' + (++tid), ok = button('ok', icon('check', 11, 1.16), 'Done', () => { const p = D.openKey('thick'); p && p.close(); done(v); });
+  const P = 'M5 11.250L203 7Q205 7 205 9V15Q205 17 203 17L5 12.750Q4.250 12 5 11.250Z'; w.innerHTML = `<svg width="210" height="24" viewBox="0 0 210 24"><defs><clipPath id="${id}"><rect width="0" height="24"/></clipPath></defs><path d="${P}" fill="var(--d-field)" stroke="var(--d-ink)" stroke-opacity=".2" stroke-width=".75"/><path d="${P}" fill="var(--d-ink)" clip-path="url(#${id})"/></svg><i class="kn"></i>`;
+  w.setAttribute('role', 'slider'); w.tabIndex = 0; w.setAttribute('aria-label', 'Thickness'); w.setAttribute('aria-valuemin', 0.1); w.setAttribute('aria-valuemax', 8);
+  const show = () => { const q = Math.log(v / 0.1) / Math.log(80); w.style.setProperty('--q', q); w.querySelector('rect').setAttribute('width', 9 + q * 192); say.textContent = v.toFixed(2) + ' mm'; w.setAttribute('aria-valuenow', v); w.setAttribute('aria-valuetext', v.toFixed(2) + ' millimeters'); };
+  const set = x => { const s = x < 1 ? 0.05 : x < 4 ? 0.1 : 0.25; v = Math.max(0.1, Math.min(8, +(Math.round(x / s) * s).toFixed(2))); show(); }, move = e => { const r = w.getBoundingClientRect(), q = ((e.clientX - r.left) / r.width * 210 - 9) / 192; set(0.1 * Math.pow(80, Math.max(0, Math.min(1, q)))); };
+  w.onpointerdown = e => { w.setPointerCapture(e.pointerId); w.classList.add('held'); move(e); }; w.onpointermove = e => w.classList.contains('held') && move(e); w.onpointerup = w.onpointercancel = () => w.classList.remove('held');
+  w.onkeydown = e => { const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); set(v + d * (v < 1 || v === 1 && d < 0 ? 0.05 : v < 4 || v === 4 && d < 0 ? 0.1 : 0.25)); } else if (e.key === 'Enter') ok.click(); };
+  show(); body.append(w, say, ok); D.popup(at, body, { key: 'thick', label: 'Thickness', corner: 20 });
 }
 
 // ---------- The color picker: the app's grid, each column a hue and each row its shade; or any color ----------
@@ -321,16 +326,16 @@ function photoPopup(b) {
 // ---------- Menus ----------
 function menu(b, key, rows, o) {
   const m = el('d-menu'); m.setAttribute('role', 'menu');
-  for (const [ic, name, act, off] of rows) { const r = button('d-mrow row' + (ic === 'trash' && o.red ? ' bad' : ''), `${icon(ic, 21)}<span>${name}</span>`, name, () => { D.closePopups(); act(); }); r.setAttribute('role', 'menuitem'); r.disabled = !!off; m.append(r); }
+  for (const [ic, name, act, off] of rows) { const r = button('d-mrow row' + (ic === 'trash' && o.red ? ' bad' : ''), `${icon(ic, 17, .72)}<span>${name}</span>`, name, () => { D.closePopups(o.stay && D.openKey(o.stay)); act(); }); r.setAttribute('role', 'menuitem'); r.disabled = !!off; m.append(r); }
   return D.popup(rectOf(b), m, { key, label: b.getAttribute('aria-label'), ...o });
 }
 function moreMenu(e, b) {
   D.toggle('more', () => {
     const m = el('d-more-menu'), run = f => () => { D.closePopups(); f(); }, tiles = el('d-tiles');
-    for (const [i, n, c, f] of [['share', 'Export', '#34C759', () => inApp('share', 'Export makes a PDF, in the app')], ['sliders', 'Edit', 'var(--d-accent)', () => inApp('sliders', 'Edit sets a note’s paper and cover, in the app')], ['gear', 'Settings', '#8E8E93', () => inApp('gear', 'Settings are in the app')]]) { const t = button('d-tile', `<i style="color:${c}">${icon(i, 24)}</i><span>${n}</span>`, n, run(f)); D.clip(t, 22); tiles.append(t); }
+    for (const [i, n, c, f] of [['share', 'Export', '#34C759', () => inApp('share', 'Export makes a PDF, in the app')], ['sliders', 'Edit', 'var(--d-accent)', () => inApp('sliders', 'Edit sets a note’s paper and cover, in the app')], ['gear', 'Settings', '#8E8E93', () => inApp('gear', 'Settings are in the app')]]) { const t = button('d-tile', `<i style="color:${c}">${icon(i, 20, .72)}</i><span>${n}</span>`, n, run(f)); D.clip(t, 22); tiles.append(t); }
     m.append(tiles);
     for (const rows of [[['search', 'Find in Note', () => inApp('search', 'Find reads your handwriting, in the app')]], [['photoPlus', 'Add Photo', () => D.pickPicture()], ['camera', 'Take Picture', () => inApp('camera', 'Take Picture opens the iPad’s camera')], ['clip', 'Insert File', () => D.pickPicture()]], [D.full ? ['shrink', 'Exit Full Screen', () => D.fullScreen(false)] : ['full', 'Full Screen', () => D.fullScreen(true)], ['pip', 'Mini Player', () => inApp('pip', 'The mini player is in the app')], ['split', 'Split View', () => inApp('split', 'Split view is in the app')]], [['layout', 'Edit Layout', () => inApp('layout', 'Edit Layout is in the app')]]]) {
-      const g = el('d-block'); for (const [i, n, f] of rows) g.append(button('d-mrow row', `${icon(i, 21)}<span>${n}</span>`, n, run(f))); D.clip(g, 22); m.append(g);
+      const g = el('d-block'); for (const [i, n, f] of rows) g.append(button('d-mrow row', `${icon(i, 17, .72)}<span>${n}</span>`, n, run(f))); D.clip(g, 22); m.append(g);
     }
     D.popup(rectOf(b), m, { key: 'more', slow: true, w: 250, corner: 30, plain: true, align: 'right', label: 'More' });
   });
@@ -380,13 +385,13 @@ function insertPopup(b) {
     inner.innerHTML = '';
     if (face === 'Toolbar') {
       const l = el('d-list');
-      for (const k of ['pen', 'pencil', 'calligraphy', 'highlighter', 'laser', 'eraser', 'lasso', 'ruler']) { const t = make(k); if (k === 'laser') { l.append(button('d-trow row', `<b class="d-laser"></b><span>${t.name}</span><i>${icon('plusCircle', 24, 1.900)}</i>`, 'Add ' + t.name, () => inApp('pencil', 'The laser pointer is in the app'))); continue; } const r = button('d-trow row', `${artOf(t, 34)}<span>${t.name}</span><i>${icon('plusCircle', 24, 1.900)}</i>`, 'Add ' + t.name, () => { const i = D.tools.findIndex(x => x.act); D.tools.splice(i < 0 ? D.tools.length : i, 0, t); D.closePopups(); D.refill(); if (k !== 'ruler') D.pick(t); D.pop(t.b, 0.6, 0.34, 0.76); }); r.disabled = crowded(k); l.append(r); }
-      const two = el('d-list-more'); for (const [i, n, w] of [['wheel', 'Add from Tool Wheel', 'Tools made on the wheel can be added, in the app'], ['plusCircle', 'Add Action', 'Actions for the toolbar are in the app']]) two.append(button('d-trow row', `<b class="d-tic">${icon(i, 24)}</b><span>${n}</span>`, n, () => inApp(i, w))); l.append(two);
+      for (const k of ['pen', 'pencil', 'calligraphy', 'highlighter', 'laser', 'eraser', 'lasso', 'ruler']) { const t = make(k); if (k === 'laser') { l.append(button('d-trow row', `<b class="d-laser"></b><span>${t.name}</span><i>${icon('plusCircle', 21)}</i>`, 'Add ' + t.name, () => inApp('pencil', 'The laser pointer is in the app'))); continue; } const r = button('d-trow row', `${artOf(t, 34)}<span>${t.name}</span><i>${icon('plusCircle', 21)}</i>`, 'Add ' + t.name, () => { const i = D.tools.findIndex(x => x.act); D.tools.splice(i < 0 ? D.tools.length : i, 0, t); D.closePopups(); D.refill(); if (k !== 'ruler') D.pick(t); D.pop(t.b, 0.6, 0.34, 0.76); }); r.disabled = crowded(k); l.append(r); }
+      const two = el('d-list-more'); for (const [i, n, w] of [['wheel', 'Add from Tool Wheel', 'Tools made on the wheel can be added, in the app'], ['plusCircle', 'Add Action', 'Actions for the toolbar are in the app']]) two.append(button('d-trow row', `<b class="d-tic">${icon(i, 20, .72)}</b><span>${n}</span>`, n, () => inApp(i, w))); l.append(two);
       inner.append(l); return;
     }
-    const tabs = el('d-itabs'); for (const [n, i] of [['Media', 'photo'], ['Shapes', 'shapes'], ['Sticky Notes', 'sticky'], ['Stickers', 'smile']]) { const t = button('d-itab' + (n === tab ? ' on' : ''), `${icon(i, 23)}<span>${n}</span>`, n, () => { tab = n; show(); }); t.setAttribute('aria-pressed', n === tab); D.clip(t, 12); tabs.append(t); } inner.append(tabs);
+    const tabs = el('d-itabs'); for (const [n, i] of [['Media', 'photo'], ['Shapes', 'shapes'], ['Sticky Notes', 'sticky'], ['Stickers', 'smile']]) { const t = button('d-itab' + (n === tab ? ' on' : ''), `${icon(i, 18, .88)}<span>${n}</span>`, n, () => { tab = n; show(); }); t.setAttribute('aria-pressed', n === tab); D.clip(t, 12); tabs.append(t); } inner.append(tabs);
     const g = el('d-igrid ' + tab.toLowerCase().replace(' ', '')), put = (name, pic, f) => { const c = button('d-item', '', name, () => { D.closePopups(); f(); }); c.append(pic, el('', name, 'span')); g.append(c); };
-    if (tab === 'Media') { const ic = i => el('d-pic', icon(i, 30, 1.700), 'i'); put('Add Photo', ic('photo'), () => D.pickPicture()); put('Take Picture', ic('camera'), () => inApp('camera', 'Take Picture opens the iPad’s camera')); put('Add File', ic('clip'), () => D.pickPicture()); put('Text', ic('text'), () => D.addText()); put('Link', ic('link'), () => inApp('link', 'Links become cards, in the app')); }
+    if (tab === 'Media') { const ic = i => el('d-pic', icon(i, 24, .72), 'i'); put('Add Photo', ic('photo'), () => D.pickPicture()); put('Take Picture', ic('camera'), () => inApp('camera', 'Take Picture opens the iPad’s camera')); put('Add File', ic('clip'), () => D.pickPicture()); put('Text', ic('text'), () => D.addText()); put('Link', ic('link'), () => inApp('link', 'Links become cards, in the app')); }
     if (tab === 'Shapes') for (const n in SHAPES) put(n, mini(q => { q.translate(28, 22); const ink = getComputedStyle(D.root).getPropertyValue('--d-ink').trim(); for (const o of shapeObj(n, 0, 0, 1)) D.draw(q, { ...o, c: ink, w: 1.900 }); }), () => { const [x, y] = D.middle(); D.add(shapeObj(n, x, y, 1)); });
     if (tab === 'Sticky Notes') for (const n in D.CARDS) put(n, mini(q => { D.draw(q, { t: 'text', card: D.CARDS[n], str: '', size: 4, c: '#1F1F21', p: [8, 2, 48, 2, 8, 42] }); }), () => { const [x, y] = D.middle(), s = 35; D.add([{ t: 'text', card: D.CARDS[n], str: '', size: 4.940, c: '#1F1F21', p: [x - s, y - s, x + s, y - s, x - s, y + s] }]); });
     if (tab === 'Stickers') for (const n in STICKERS) put(n, mini(q => { q.scale(0.44, 0.44); STICKERS[n](q); }, 44, 44), () => { const [x, y] = D.middle(), img = mini(q => { q.scale(5, 5); STICKERS[n](q); }, 500, 500, 1), s = 16; D.add([{ t: 'img', img, sticker: 1, p: [x - s, y - s, x + s, y - s, x - s, y + s] }]); });
@@ -396,51 +401,5 @@ function insertPopup(b) {
   D.popup(rectOf(b), body, { key: 'insert', w: 336, h: 424, label: 'Insert' });
 }
 
-// ---------- The pages: every page in a grid, the one you were on flying to its place ----------
-let menuUp = null, cols = 0;
-D.pagesMenu = on => {
-  D.closePopups(); D.hush(); D.unselect();
-  if (!on) return menuUp && menuUp.close();
-  const m = el('d-pages'), top = el('d-ptop'), g = el('d-pgrid'), foot = el('d-pfoot'), W = D.root.clientWidth; let now = D.page(), picked = null, same = true; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Pages'); if (!cols) cols = W < 600 ? 2 : 3;
-  const pill = (cls, ...n) => { const p = el('d-pill ' + cls); p.append(...n); D.surface(p, D.pillShape); return p; }, cell = (ic, label, f, off, cls = '') => { const b = button('d-cell ' + cls, icon(ic, 23), label, f); b.disabled = !!off; return b; }, word = (t, f) => button('d-word', t, t, f);
-  const cells = () => [...g.children], thumbs = (hi = now) => { for (const c of g.querySelectorAll('canvas')) { const w = c.clientWidth, k = Math.min(2, devicePixelRatio || 1) * (+c.dataset.n === hi && cols > 1 ? 2.5 : 1); if (!w) continue; c.width = w * k; c.height = w * D.PH / D.PW * k; const s = w / D.PW; D.paint(c.getContext('2d'), { s, x: 0, y: -c.dataset.n * D.PH * s }, w, w * D.PH / D.PW, k); } };
-  // The cells' boxes before and after a change: each goes from its old place and size to its new one.
-  const reflow = (change, was = new Map(cells().map(c => [c.dataset.p || (c.dataset.p = Math.random()), c.getBoundingClientRect()]))) => { change(); thumbs(); if (!D.calm()) for (const c of cells()) { const a = was.get(c.dataset.p), b = c.getBoundingClientRect(); if (a && b.width) c.animate([{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px) scale(${a.width / b.width})`, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], D.spring(0.34, 0.9)); else if (!a) c.animate([{ opacity: 0 }, { opacity: 1 }], 250); } };
-  const columns = () => { reflow(() => { cols = cols >= 5 ? 1 : cols + 1; g.style.setProperty('--n', cols); n.querySelector('b').textContent = cols; }); };
-  let n;
-  const controls = () => {
-    top.innerHTML = foot.innerHTML = ''; const k = picked && picked.size;
-    n = button('d-wide', `${icon('grid', 21)}<b>${cols}</b>`, 'Columns', columns);
-    top.append(pill('d-round', cell('back', 'Back to the page', () => menuUp.close())), el('sp'), picked ? pill('', word(k === D.pages ? 'Deselect All' : 'Select All', () => { picked = new Set(k === D.pages ? [] : cells().map((_, i) => i)); controls(); marks(); }), el('d-rule'), cell('check', 'Done selecting', () => { picked = null; controls(); marks(); }, false, 'go')) : pill('', word('Select', () => { picked = new Set(); controls(); marks(); })), pill('', n));
-    if (picked) top.append(el('d-picked', k + ' Selected'));
-    const f = [cell('undo', 'Undo', () => step(-1), !D.canPageUndo()), cell('redo', 'Redo', () => step(1), !D.canPageRedo())]; if (picked) f.push(el('d-rule'), cell('duplicate', 'Duplicate', () => copy([...picked]), !k), cell('trash', 'Delete', (e, b) => ask(b, [...picked]), !k || k === D.pages));
-    foot.append(pill('', ...f)); const add = button('d-add', icon('plus', 24, 2.400), 'Add a page', (e, b) => D.toggle('newpage', () => menu(b, 'newpage', [['pagePlus', 'New Page', () => { change(() => D.insertPage(1, D.pages - 1, { quiet: true })); m.scrollTo({ top: 1e6, behavior: D.calm() ? 'auto' : 'smooth' }); }], ['clip', 'Files', () => inApp('clip', 'Files become pages, in the app')], ['photo', 'Photos', () => inApp('photo', 'Photos become pages, in the app')], ['paste', 'Clipboard', () => inApp('paste', 'Copied pages are pasted, in the app')]], { side: 'above', w: 220 }))); foot.append(add);
-  };
-  const marks = () => cells().forEach((c, i) => { c.classList.toggle('picking', !!picked); c.classList.toggle('on', !!picked && picked.has(i)); if (picked) c.setAttribute('aria-pressed', picked.has(i)); else c.removeAttribute('aria-pressed'); });
-  // Pages come or go: the cells of those that stay keep their names, so they slide.
-  const change = f => { const order = cells().map(c => c.dataset.p), was = new Map(cells().map(c => [c.dataset.p, c.getBoundingClientRect()])), before = D.pages; D.onturn = op => { if (op.into) { order.splice(op.k, 0, String(Math.random())); if (op.k <= now) now++; } else { order.splice(op.k, 1); if (op.k < now || now >= D.pages) now = Math.max(0, now - 1); } same = false; }; f(); D.onturn = null; reflow(() => fill(order), was); if (picked) picked = new Set(); controls(); marks(); };
-  const step = d => change(() => d < 0 ? D.pageUndo() : D.pageRedo()), copy = l => change(() => { for (const i of l.sort((a, b) => b - a)) D.insertPage(1, i, { copy: true, quiet: true }); });
-  const ask = (b, l) => { const w = el('d-ask', `<p>${l.length > 1 ? `Delete ${l.length} pages?` : `Delete page ${l[0] + 1}?`}</p>`), y = button('d-wide row', 'Delete', 'Delete', () => { D.closePopups(); change(() => { for (const i of l.sort((a, b) => b - a)) D.turnPage(false, i); }); }); D.clip(y, 20); w.append(y); D.popup(rectOf(b), w, { key: 'ask', w: 200, label: 'Delete' }); };
-  const fill = order => {
-    g.innerHTML = ''; for (let i = 0; i < D.pages; i++) {
-      const b = button('d-pcell row', `<canvas></canvas><i class="tick">${icon('check', 13, 3.400)}</i><span>${i + 1}${i === now ? ' – current page' : ''}</span>`, 'Page ' + (i + 1), () => { if (b.held) { b.held = 0; return; } if (picked) { picked.has(i) ? picked.delete(i) : picked.add(i); controls(); marks(); } else menuUp.close(i); }); b.firstChild.dataset.n = i; b.dataset.p = order ? order[i] : Math.random(); g.append(b);
-      const hold = () => { if (!picked) D.toggle('pagehold', () => menu(b, 'pagehold', [['sliders', 'Edit', () => inApp('sliders', 'A page’s paper is changed in the app')], ['share', 'Export', () => inApp('share', 'Export makes a PDF, in the app')], ['duplicate', 'Duplicate', () => copy([i])], ['pagesAfter', 'Add Page After', () => change(() => D.insertPage(1, i, { quiet: true }))], ['page', 'Bookmark', () => inApp('page', 'Bookmarks are in the app')], ['close', 'Hide', () => inApp('close', 'Pages can be hidden, in the app')], ['trash', 'Delete', () => ask(b, [i]), D.pages < 2]], { w: 230, red: true })); }; let w8 = 0;
-      b.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); if (!b.held && !D.openKey('pagehold')) hold(); }); b.addEventListener('pointerdown', e => { b.held = 0; clearTimeout(w8); if (e.pointerType !== 'mouse') w8 = setTimeout(() => { b.held = 1; hold(); }, 450); }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(k, () => clearTimeout(w8));
-    }
-  };
-  m.append(top, g, foot); g.style.setProperty('--n', cols); D.root.querySelector('.d-pops').before(m); fill(); controls(); thumbs();
-  const fly = (i, away) => {        // every page between its place on the canvas and its cell
-    for (const x of [top, foot]) x.animate([{ opacity: away ? 1 : 0 }, { opacity: away ? 0 : 1 }], { duration: away ? 200 : 250, fill: 'both' });
-    const all = [...g.querySelectorAll('canvas')], c = all[i]; if (!c || D.calm()) return m.animate([{ opacity: away ? 1 : 0 }, { opacity: away ? 0 : 1 }], { duration: 200, fill: away ? 'forwards' : 'none' });
-    const v = D.view, far = all.map((q, j) => { const r = q.getBoundingClientRect(); return [q, `translate(${v.x - r.left}px,${v.y + j * D.PH * v.s - r.top}px) scale(${D.PW * v.s / r.width})`]; }); let a;
-    c.parentNode.style.zIndex = 3; for (const [q, t] of far) { const x = q.animate(away ? [{ transform: 'none' }, { transform: t }] : [{ transform: t }, { transform: 'none' }], { ...D.spring(0.26, 1), fill: away ? 'forwards' : 'none' }); if (q === c) a = x; for (const k of q.parentNode.querySelectorAll('span, .tick')) k.animate([{ opacity: away ? 1 : 0 }, { opacity: away ? 0 : 1 }], { duration: 200, fill: 'both' }).finished.then(y => { if (!away) y.cancel(); }); }
-    a.finished.then(() => { if (!away) c.parentNode.style.zIndex = ''; }); return a;
-  };
-  chrome.classList.remove('idle'); chrome.classList.add('away'); D.canvasOff(true); g.querySelectorAll('canvas')[now].scrollIntoView({ block: 'nearest' }); fly(now, false); top.querySelector('button').focus({ preventScroll: true });
-  menuUp = { step, close(i) { if (!menuUp) return; menuUp = null; D.hush(); m.inert = true; if (i == null) i = now; else same = false; if (!same || i !== D.page()) D.goPage(i); thumbs(i); const a = fly(i, true); a.finished.then(() => { D.canvasOff(false); m.remove(); }); if (!D.full) chrome.classList.remove('away'); pageNo.parentNode.focus({ preventScroll: true }); } };
-};
-D.pagesStep = d => menuUp && menuUp.step(d);
-D.pagesOpen = () => !!menuUp;
-D.pagesGone = () => { if (menuUp) { menuUp = null; D.canvasOff(false); chrome.classList.remove('away'); } const m = D.root.querySelector('.d-pages'); m && m.remove(); };
 D.buildUI = build;
 })();
