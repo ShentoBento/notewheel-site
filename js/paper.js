@@ -577,55 +577,81 @@ function text(t, x, y, w, size, weight, colorName, align, extra) {
   return o;
 }
 
-// The hero: a large headline and its subhead, and an inked arrow saying "try it" toward the
-// full-screen button. Every piece is an object the playground can select.
+// The hero: a large headline and its subhead on the paper, the iPad beside them (under them when the
+// window is narrow), cut off by the sheet, and an inked "try it" with an arrow to the full-screen button at
+// the top right, under the tabs (the user, 2026-12-31). The words and the ink are objects the playground can
+// select; the iPad and the Join button are page elements over the paper (#hero-layer), placed here too.
+const TRY_TOP = 72;                                   // the full-screen button's top, 16 under the tabs
+const IPAD = { ratio: 1355 / 1319, wheel: 0.565 };    // the picture's shape, and where the tool wheel is across it
+P.TRY_TOP = TRY_TOP;
 function layoutHero() {
-    const b = band(), W = b.W, phone = W < 600;
-    const top = b.top, bh = b.bottom - b.top;
-    const hs = phone ? 46 : Math.min(104, Math.max(56, W * 0.068));
-    const L = phone ? 24 : Math.max(32, W * 0.08);
-    const tw = Math.min(W - L - 24, phone ? 340 : hs * 7.6);
+    const b = band(), W = b.W, phone = W < 600, stacked = W < 960;
+    const hs = phone ? 46 : stacked ? 60 : Math.min(104, Math.max(56, W * 0.06));
+    const L = phone ? 24 : Math.max(32, W * 0.07);
+    const C = [W - 24 - 22, TRY_TOP + 22];            // the button's middle
+    const tw = stacked ? C[0] - 22 - 12 - L : hs * 7.6;
     const head = text('Your tools, at the tip.', L, 0, tw, hs, 700, 'ink', 'left', { leading: 1.04 });
-    const sub = text('Notewheel brings the tools to the pencil tip.', L, 0, Math.min(tw, 560), phone ? 18 : 22, 400, 'muted', 'left', { leading: 1.3 });
-    const block = head.h + 18 + sub.h;
-    head.y = top + Math.max(8, (bh - block) * (phone ? 0.3 : 0.38)); sub.y = head.y + head.h + 18;
+    const sub = text('A note-taking app for iPad. Squeeze or hold your pencil, and your tools open around it.', L, 0,
+      stacked ? Math.min(W - L - 24 - 60, 480) : Math.min(W * 0.34, 480), phone ? 18 : 21, 400, 'muted', 'left', { leading: 1.3 });
+    const block = head.h + 18 + sub.h + 26 + 48;
+    head.y = stacked ? b.top + 10 : b.top + Math.max(8, (b.bottom - b.top - block) * 0.42);
+    sub.y = head.y + head.h + 18;
     head.appear = { at: 0.1, dur: 0.6 }; sub.appear = { at: 0.3, dur: 0.6 };
-    // "try it" in ink, clear of the words by GAP, then an arrow from it to the full-screen button
-    // (bottom right, 16 px above the sheet), its head ending HEAD_GAP short of the button.
-    const GAP = 28, HEAD_GAP = 14;
-    const k = phone ? 1.15 : 1.45, TW = 50 * k, TH = 31 * k;
-    const C = [W - 24 - 22, b.sheetTop - 16 - 22];   // the button's middle
-    const tx1 = L + Math.max(head.w, sub.w) + GAP, ty1 = sub.y + sub.h + GAP;   // the words, with the gap
-    let tx, ty;
-    // Beside the words if there's room before the button's column, else under them.
-    const besideX = Math.max(tx1, W * 0.55);
-    if (!phone && besideX + TW + 90 < C[0] && sub.y + sub.h + 80 < C[1]) { tx = besideX; ty = sub.y + sub.h - TH; }
-    else { tx = phone ? Math.max(L + 8, W * 0.22) : L + Math.min(160, W * 0.12); ty = ty1; }
-    const tryIt = inkObject(shift(handLines(TRY_IT, k, 2.8), tx, ty), 'ink', 2.8, { appear: { at: 1.4, dur: 0.8, draw: true } });
-    // The arrow leaves from under the note and ends pointing at the button's middle.
-    const s0 = [tx + TW * 0.5, ty + TH + 12];
-    let ux = C[0] - s0[0], uy = C[1] - s0[1];
-    const dist = Math.hypot(ux, uy); ux /= dist; uy /= dist;
-    const end = [C[0] - ux * (22 + HEAD_GAP), C[1] - uy * (22 + HEAD_GAP)];
-    const len = Math.hypot(end[0] - s0[0], end[1] - s0[1]);
-    // Down first, then a sweep into the button's direction.
-    const p1 = [s0[0] + len * 0.04, s0[1] + Math.max(20, (end[1] - s0[1]) * 0.7)];
-    const p2 = [end[0] - ux * len * 0.42, end[1] - uy * len * 0.42];
-    const arrow = handLines([['M', s0[0], s0[1]], ['C', p1[0], p1[1], p2[0], p2[1], end[0], end[1]]], 1, 3);
+    placeHeroLayer(W, b.sheetTop, L, sub.y + sub.h + 26, stacked);
+
+    // "try it": left of the button with the arrow running right, or under it with the arrow up when stacked.
+    const k = stacked ? 1.05 : 1.35, TW = 50 * k, TH = 31 * k, HEAD_GAP = 10;
+    let tx, ty, s0, p1, p2, end;
+    if (stacked) {
+      tx = Math.min(C[0] - TW / 2, W - 16 - TW); ty = C[1] + 22 + HEAD_GAP + 34;
+      s0 = [C[0] + 2, ty - 6]; end = [C[0], C[1] + 22 + HEAD_GAP];
+      p1 = [s0[0] - 5, s0[1] - 9]; p2 = [end[0] - 3, end[1] + 11];
+    } else {
+      tx = C[0] - 22 - HEAD_GAP - 62 - TW; ty = C[1] - TH * 0.42;
+      s0 = [tx + TW + 10, C[1] + 7]; end = [C[0] - 22 - HEAD_GAP, C[1] + 1];
+      p1 = [s0[0] + 15, s0[1] + 7]; p2 = [end[0] - 18, end[1] + 5];
+    }
+    const tryIt = inkObject(shift(handLines(TRY_IT, k, 2.6), tx, ty), 'ink', 2.6, { note: true, appear: { at: 0.9, dur: 0.7, draw: true } });
+    const arrow = handLines([['M', s0[0], s0[1]], ['C', p1[0], p1[1], p2[0], p2[1], end[0], end[1]]], 1, 2.8);
     // Its head: two short strokes back along the end's direction.
-    const ang = Math.atan2(uy, ux), hl = 15;
-    const h1 = [end[0] - hl * Math.cos(ang - 0.5), end[1] - hl * Math.sin(ang - 0.5)];
-    const h2 = [end[0] - hl * Math.cos(ang + 0.5), end[1] - hl * Math.sin(ang + 0.5)];
-    const head2 = handLines([['M', h1[0], h1[1]], ['L', end[0], end[1]], ['L', h2[0], h2[1]]], 1, 3);
-    const arrowObj = inkObject(arrow.concat(head2), 'ink', 3, { appear: { at: 0.75, dur: 0.7, draw: true } });
+    const ang = Math.atan2(end[1] - p2[1], end[0] - p2[0]), hl = stacked ? 9 : 12;
+    const h1 = [end[0] - hl * Math.cos(ang - 0.55), end[1] - hl * Math.sin(ang - 0.55)];
+    const h2 = [end[0] - hl * Math.cos(ang + 0.55), end[1] - hl * Math.sin(ang + 0.55)];
+    const head2 = handLines([['M', h1[0], h1[1]], ['L', end[0], end[1]], ['L', h2[0], h2[1]]], 1, 2.8);
+    const arrowObj = inkObject(arrow.concat(head2), 'ink', 2.8, { note: true, appear: { at: 1.5, dur: 0.5, draw: true } });
     return [head, sub, tryIt, arrowObj];
 }
+function placeHeroLayer(W, sheetTop, L, y, stacked) {
+  const go = document.getElementById('hero-go'), pad = document.getElementById('hero-ipad');
+  if (!go || !pad) return;
+  go.style.left = L + 'px'; go.style.top = y + 'px';
+  go.style.maxWidth = (stacked ? W - L - 16 : W * 0.38) + 'px';
+  // As large as leaves the tool wheel clear of the sheet (it ends 0.62 down the picture).
+  const top = stacked ? y + 48 + 24 : sheetTop < 540 ? 124 : 104,   // a short window's smaller iPad: under the note
+    most = (sheetTop - top) / 0.62 * IPAD.ratio;
+  const w = Math.max(stacked ? 320 : 480, Math.min(W * (stacked ? 1.5 : 0.62), most));
+  pad.style.width = w + 'px'; pad.style.top = top + 'px';
+  pad.style.left = (stacked ? W * 0.6 - w * IPAD.wheel : W - w * 0.96) + 'px';
+}
+// The "try it" note goes as the paper opens: it points at a button that isn't there then.
+P.dropNotes = () => {
+  const notes = P.objects.filter(o => o.note), t0 = performance.now();
+  if (!notes.length) return;
+  const f = now => {
+    const a = reduced.matches ? 0 : Math.max(0, 1 - (now - t0) / 220);
+    for (const o of notes) { o._alpha = a; P.invalidateObject(o); }
+    if (a > 0) { requestAnimationFrame(f); return; }
+    P.objects = P.objects.filter(o => !o.note);
+  };
+  requestAnimationFrame(f);
+};
 
 let nextId = 1;
 P.newId = () => nextId++;
 let appearStart = 0;
 P.layoutHero = (animate) => {
-  const objs = layoutHero();
+  let objs = layoutHero();
+  if (document.body.classList.contains('playing')) objs = objs.filter(o => !o.note);
   for (const o of objs) {
     o.id = nextId++;
     o.x += view.padX; o.y += view.padY;

@@ -176,7 +176,18 @@ body.playing .page { pointer-events: none; }
 }
 .sheet-head p { margin: 14px auto 0; max-width: 34em; font-size: clamp(17px, 1.6vw, 21px); color: var(--text-2); }
 
-/* The full-screen button, riding the sheet's edge. */
+/* The iPad and the Join button: over the paper, under the glass and the sheet. paper.js places them. */
+#hero-layer { position: fixed; inset: 0; z-index: 0; pointer-events: none; transition: opacity 0.3s ease, visibility 0s; animation: hero-in 0.7s ease 0.25s backwards; }
+@keyframes hero-in { from { opacity: 0; } }
+body.playing #hero-layer { opacity: 0; visibility: hidden; transition: opacity 0.25s ease, visibility 0s 0.25s; }
+#hero-ipad { position: absolute; max-width: none; height: auto; filter: drop-shadow(0 26px 34px rgba(40, 36, 28, 0.24)); }
+#hero-go { position: absolute; display: flex; align-items: center; gap: 16px; color: var(--text-2); font-size: 14px; line-height: 1.35; }
+#hero-go .button { flex: none; pointer-events: auto; }
+/* The hero's empty space lets a click through to them. */
+body.home .page { pointer-events: none; }
+body.home:not(.playing) .sheet { pointer-events: auto; }
+
+/* The full-screen button, at the top right under the tabs. */
 .fs-btn {
   position: absolute; right: 24px; top: 0;
   width: 44px; height: 44px; border-radius: 22px;

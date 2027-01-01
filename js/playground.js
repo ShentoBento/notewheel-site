@@ -85,10 +85,10 @@ let playing = false, entering = false;
 function placeFsButton() {
   if (!fsBtn) return;
   const top = sheet.getBoundingClientRect().top;
-  const y = top - 16 - 44;
+  const y = P.TRY_TOP - Math.max(0, window.scrollY) * 0.4;   // it lies on the paper, and moves with it
   fsBtn.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0)`;
-  // It fades as the paper above it closes.
-  const open = y > NAV_BOTTOM + 24 && !playing && !entering;
+  // It fades before it reaches the tabs, or the sheet reaches it.
+  const open = y > P.TRY_TOP - 14 && top > y + 44 + 16 && !playing && !entering;
   if (open === fsBtn._open) return;
   fsBtn._open = open;
   fsBtn.classList.toggle('glass-hidden', !open);
@@ -97,12 +97,18 @@ function placeFsButton() {
   const svg = fsBtn.querySelector('svg');
   if (svg) svg.animate([{ opacity: open ? 0 : 1 }, { opacity: open ? 1 : 0 }], { duration: 220, fill: 'forwards' });
 }
+// The iPad and the Join button ride the paper, drawn in the same frame as it.
+const heroLayer = $('#hero-layer');
+function moveHeroLayer() {
+  if (heroLayer) heroLayer.style.transform = `translate3d(0, ${(-Math.max(0, window.scrollY) * 0.4).toFixed(1)}px, 0)`;
+}
 let scrollFrame = 0;
 addEventListener('scroll', () => {
   if (scrollFrame) return;
   scrollFrame = requestAnimationFrame(() => {
     scrollFrame = 0;
     P.setScroll(window.scrollY);
+    moveHeroLayer();
     placeFsButton();
   });
 }, { passive: true });
@@ -116,6 +122,7 @@ addEventListener('resize', () => requestAnimationFrame(() => {
   runLive();
 }));
 P.setScroll(window.scrollY);
+moveHeroLayer();
 placeFsButton();
 // The hero's height follows the window late (svh units): follow it, not the resize event.
 if (window.ResizeObserver && document.getElementById('hero')) new ResizeObserver(() => placeFsButton()).observe(document.getElementById('hero'));
@@ -1762,6 +1769,17 @@ function waitForTop() {
   });
 }
 let sheetAnim = null;
+function slidePaper(dy) {
+  if (reduced.matches) { P.panBy(0, dy); return; }
+  const t0 = performance.now(); let done = 0;
+  const f = now => {
+    if (!playing || gesture) return;   // a finger on the paper has it
+    const t = Math.min(1, Math.max(0, (now - t0) / 450)), to = dy * (1 - Math.pow(1 - t, 3));
+    P.panBy(0, to - done); done = to;
+    if (t < 1) requestAnimationFrame(f);
+  };
+  requestAnimationFrame(f);
+}
 function pumpPaper(anim) {
   // The paper redraws while the sheet moves over it (it draws only what the sheet leaves showing).
   const f = () => { P.schedule(); if (anim.playState === 'running' || anim.playState === 'pending') requestAnimationFrame(f); };
@@ -1776,6 +1794,9 @@ async function enter() {
   playing = true;
   entering = false;
   P.finishAppear();
+  P.dropNotes();
+  if (innerWidth < 960) slidePaper(92);   // the headline out from under the toolbar
+  if (heroLayer) heroLayer.inert = true;
   root.style.overflow = 'hidden';
   body.classList.add('playing');
   body.classList.toggle('tool-lasso', S.tool === 'lasso');
@@ -1822,6 +1843,7 @@ function leave() {
   }
   sheet.removeAttribute('aria-hidden');
   sheet.inert = false;
+  if (heroLayer) heroLayer.inert = false;
   document.title = 'Notewheel: your tools, at the tip';
   const paperEl = document.getElementById('paper');
   const swap = () => {
@@ -1831,7 +1853,7 @@ function leave() {
     root.style.overflow = '';
     placeFsButton();
   };
-  if (reduced.matches || !P.edited) { swap(); return; }
+  if (reduced.matches) { swap(); return; }
   const out = paperEl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' });
   out.onfinish = () => {
     swap();
