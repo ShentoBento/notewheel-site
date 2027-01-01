@@ -200,39 +200,30 @@ body.home .sheet { pointer-events: auto; }
 }
 .tile-icon svg { width: 20px; height: 20px; display: block; }
 
-/* ---------- Features: big alternating rows, filmed in the app (js/features.js) ---------- */
+/* ---------- Features: big alternating rows, pictures to play with (js/scenes.js) ---------- */
 .rows { display: flex; flex-direction: column; gap: clamp(64px, 9vw, 128px); }
 .row { display: grid; grid-template-columns: 1.55fr 1fr; gap: clamp(28px, 4.5vw, 64px); align-items: center; }
 .row:nth-child(even) { grid-template-columns: 1fr 1.55fr; }
-.row:nth-child(even) .clip { order: 2; }
+.row:nth-child(even) .show { order: 2; }
 .row h3 { margin: 0; font-size: clamp(26px, 2.8vw, 38px); line-height: 1.1; letter-spacing: -0.022em; font-weight: 700; text-wrap: balance; }
 .row p { margin: 12px 0 0; font-size: clamp(17px, 1.45vw, 20px); color: var(--text-2); max-width: 26em; text-wrap: pretty; }
 @media (max-width: 759px) {
   .row, .row:nth-child(even) { grid-template-columns: 1fr; gap: 20px; }
-  .row:nth-child(even) .clip { order: 0; }
+  .row:nth-child(even) .show { order: 0; }
 }
 .clip { position: relative; aspect-ratio: 1280 / 884; }
 /* The picture's edge and shadow, on a plate behind it: the clip on its corners would cut them. */
 .clip::before { content: ""; position: absolute; inset: 1px; border-radius: 27px; box-shadow: 0 1px 7px rgba(30, 40, 70, 0.14), 0 18px 48px rgba(30, 40, 70, 0.17); }
 .shot { position: absolute; inset: 0; border-radius: 26px; background: #DDE0EA; overflow: hidden; }
-.shot video { display: block; width: 100%; height: 100%; object-fit: cover; transition: opacity 0.24s ease; }
-.shot.turning video { opacity: 0; }
-.hand { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; pointer-events: none; will-change: transform; }
-.hand .finger { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; border-radius: 50%; background: rgba(60, 64, 78, 0.28); box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.75), 0 2px 8px rgba(0, 0, 0, 0.18); }
-.hand .stylus { display: none; position: absolute; left: 0; top: 0; height: clamp(150px, 20vw, 250px); width: auto; transform-origin: 50% 2.42%; translate: -50% -2.42%; rotate: -38deg; filter: drop-shadow(5px 9px 7px rgba(20, 24, 40, 0.28)); }
-.hand.pencil .finger { display: none; }
-.hand.pencil .stylus { display: block; }
-/* On a phone the words sit under the film: the stylus fades before it reaches them. */
-@media (max-width: 759px) { .hand .stylus { height: 118px; -webkit-mask-image: linear-gradient(#000 45%, transparent 92%); mask-image: linear-gradient(#000 45%, transparent 92%); } }
 /* Coming into view: the picture rises and grows into place, its words just after. */
-.moves .row .clip { opacity: 0; transform: translateY(56px) scale(0.93); }
+.moves .row .show { opacity: 0; transform: translateY(56px) scale(0.93); }
 .moves .row .say > * { opacity: 0; transform: translateY(28px); }
-.moves .row .clip, .moves .row .say > * { transition: opacity 0.5s ease, transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.moves .row .show, .moves .row .say > * { transition: opacity 0.5s ease, transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .moves .row .say h3 { transition-delay: 0.1s; }
 .moves .row .say p { transition-delay: 0.18s; }
-.moves .row.in .clip, .moves .row.in .say > * { opacity: 1; transform: none; }
+.moves .row.in .show, .moves .row.in .say > * { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) {
-  .moves .row .clip, .moves .row .say > * { transform: none; transition: opacity 0.3s ease; }
+  .moves .row .show, .moves .row .say > * { transform: none; transition: opacity 0.3s ease; }
 }
 
 /* ---------- Get Notewheel, the footer ---------- */

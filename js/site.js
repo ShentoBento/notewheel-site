@@ -104,7 +104,7 @@ function ready() {
 // Every rounded corner on this site is Apple's continuous curve (Website/README.md). This lists each
 // visible element whose computed border-radius is above 0 but has no continuous clip (a clip-path
 // path()), and outlines it in red. Glass draws its own continuous shape (glass.js), and a circle
-// (a square with half-side radii) has no corner to make continuous, so both pass.
+// or a half-height capsule has no corner to make continuous, so those pass.
 function checkCorners(root) {
   const bad = [];
   for (const el of (root || document).querySelectorAll('body *')) {
@@ -115,7 +115,8 @@ function checkCorners(root) {
     if (!r.some(v => v > 0)) continue;
     if (el.classList.contains('glass') || el.closest('.glass-fx')) continue;
     const w = el.offsetWidth, h = el.offsetHeight;
-    if (Math.abs(w - h) < 0.5 && r.every(v => v >= w / 2 - 0.5)) continue;
+    if (el instanceof SVGElement && el.ownerSVGElement) continue;   // a border radius does nothing there
+    if (r.every(v => v >= Math.min(w, h) / 2 - 0.5)) continue;
     const clipped = n => { const c = getComputedStyle(n); return /^path\(/.test(c.clipPath) || /^path\(/.test(c.webkitClipPath || ''); };
     if (clipped(el)) continue;
     // With a shadow, corners.js clips a generated background layer instead (data-corner-shadow).
@@ -126,7 +127,7 @@ function checkCorners(root) {
     el.style.outlineOffset = '-1px';
   }
   const label = el => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).join('.') : '');
-  if (bad.length) console.warn(`Corners: ${bad.length} element(s) with circular corners`, bad.map(label), bad);
+  if (bad.length) console.warn(`Corners: ${bad.length} element(s) with circular corners`, bad.map(label).join(", "));
   else console.info('Corners: every rounded corner is continuous.');
   return bad.map(label);
 }
