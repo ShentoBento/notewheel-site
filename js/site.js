@@ -79,7 +79,7 @@ function ready() {
   // Added, never set as innerHTML: a .glass carries glass.js's own layer inside it.
   for (const el of document.querySelectorAll('[data-glyph]')) if (!el.querySelector(':scope > svg')) el.insertAdjacentHTML('beforeend', glyph(el.getAttribute('data-glyph')));
   // Continuous corners on everything marked for them (js/corners.js).
-  // Elements added later (the playground's popups) are clipped as they join the page, before it paints.
+  // Elements added later (a page's popups) are clipped as they join the page, before it paints.
   if (window.NotewheelCorners) {
     window.NotewheelCorners.applyAll(document);
     new MutationObserver(list => {
@@ -206,7 +206,7 @@ window.NotewheelSite = {
     logo.style.webkitUserSelect = 'none'; logo.style.userSelect = 'none';
     logo.addEventListener('pointerdown', () => { held = false; hold = setTimeout(() => { held = true; toggle(); }, 900); });
     for (const t of ['pointerup', 'pointercancel', 'pointerleave']) logo.addEventListener(t, () => clearTimeout(hold));
-    // On the window, in capture, so it runs before the playground's own Home handler on the logo.
+    // On the window, in capture, so it runs before a page's own Home handler on the logo.
     window.addEventListener('click', e => { if (held && logo.contains(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); held = false; } }, true);
     logo.addEventListener('contextmenu', e => e.preventDefault());
   }

@@ -15,15 +15,14 @@
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="stylesheet" href="css/glass.css" onerror="this.remove()">
 <link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/demo.css">
 <script src="js/corners.js" onerror="this.remove()"></script>
 <script src="js/site.js"></script>
 </head>
 <body class="home">
 <canvas id="paper" role="img" aria-label="Dotted paper holding Notewheel's name and headline. The full-screen button opens it to draw on."></canvas>
-<canvas id="ink-live" aria-hidden="true"></canvas>
-<canvas id="live" aria-hidden="true"></canvas>
 <div id="hero-layer">
-  <img id="hero-ipad" src="assets/hero-ipad.webp" width="1355" height="1319" alt="Notewheel on an iPad: handwritten lecture notes, with the tool wheel open around the pencil's tip." fetchpriority="high">
+  <img id="hero-ipad" src="assets/hero-ipad.webp" srcset="assets/hero-ipad.webp 1355w, assets/hero-ipad@2x.webp 2710w" sizes="(max-width: 760px) 110vw, 62vw" width="1355" height="1319" alt="Notewheel on an iPad: handwritten lecture notes, with the tool wheel open around the pencil's tip." fetchpriority="high">
   <div id="hero-go"><a class="button" data-corner href="https://forms.gle/JRx1Uc7jgsbWBPpU8">Join the beta</a><span>Free during the beta.<br>iPadOS 18 or later.</span></div>
 </div>
 <canvas id="glass-overlay" aria-hidden="true"></canvas>
@@ -39,14 +38,18 @@
       <p>The tools come to you, so your hand stays on the page.</p>
     </div>
 <div class="features"><div class="rows">
-<article class="row"><div class="pic" data-corner><img src="assets/features/wheel.png" alt="A sketch of the tool wheel: pens, a highlighter and an eraser in the inner ring, colors in the outer ring." loading="lazy" decoding="async"></div><div><h3>The tool wheel, at the tip</h3><p>Squeeze or hold, and rings of tools and colors open around the nib. Slide to one and keep writing. Squeeze and hold, and you borrow the eraser till you let go.</p></div></article>
-<article class="row"><div class="pic" data-corner><img src="assets/features/shapes.png" alt="A sketch of a triangle on a square, their shared edge marked with gold dots, and a circle." loading="lazy" decoding="async"></div><div><h3>Hold to perfect</h3><p>Draw a rough shape and hold still. It snaps into a clean line, circle or triangle. Snapped lines join at their ends and move together.</p></div></article>
-<article class="row"><div class="pic" data-corner><img src="assets/features/ruler.png" alt="A sketch of a ruler tilted at 12 degrees, a line drawn along its edge." loading="lazy" decoding="async"></div><div><h3>Rulers that chain</h3><p>Lay rulers end to end, and one stroke runs along all of them.</p></div></article>
-<article class="row"><div class="pic" data-corner><img src="assets/features/recording.png" alt="A sketch of a recording bar: a play button, the time and a stop button." loading="lazy" decoding="async"></div><div><h3>Write while it records</h3><p>Record a lecture as you take notes, and play it back beside your writing.</p></div></article>
-<article class="row"><div class="pic" data-corner><img src="assets/features/calculator.png" alt="A sketch of a calculator." loading="lazy" decoding="async"></div><div><h3>A calculator in every note</h3><p>Work out a sum without leaving the page.</p></div></article>
-<article class="row"><div class="pic" data-corner><img src="assets/features/folders.png" alt="A sketch of folders in a library." loading="lazy" decoding="async"></div><div><h3>Folders, tags and stickers</h3><p>Sort notes into folders, tag them across subjects, and decorate a page with stickers.</p></div></article>
-<article class="row"><div class="pic" data-corner><img src="assets/features/link.png" alt="A sketch of a link card with a picture and a title." loading="lazy" decoding="async"></div><div><h3>Link cards</h3><p>Paste a link, and it lands as a card with its title and picture.</p></div></article>
-<article class="row"><div class="pic" data-corner><img src="assets/features/utilities.png" alt="A sketch of the utilities pill: scan, files, text and export." loading="lazy" decoding="async"></div><div><h3>Utilities at hand</h3><p>Scan a page, bring in a file, add typed text or export, from one pill at the side.</p></div></article>
+<article class="row"><div class="clip" data-clip="wheel"><div class="shot" data-corner><video src="assets/features/wheel.mp4" poster="assets/features/wheel.webp" width="1280" height="884" data-still="2.2" preload="none" muted playsinline controls aria-label="A word written in black, the tool wheel opening at the pencil’s tip, pink chosen from it, and the next words written in pink."></video></div></div><div class="say"><h3>The tool wheel, at the tip</h3><p>Squeeze or hold, and your tools, colors and sizes open around the nib. Slide to one and keep writing.</p></div></article>
+<article class="row"><div class="clip" data-clip="shapes"><div class="shot" data-corner><video src="assets/features/shapes.mp4" poster="assets/features/shapes.webp" width="1280" height="884" data-still="5.2" preload="none" muted playsinline controls aria-label="Two rough rectangles drawn by hand, each snapping into a clean one."></video></div></div><div class="say"><h3>Hold to perfect</h3><p>Draw a rough shape and hold still. It snaps into a clean rectangle, circle, triangle or line, and a tap on Edit takes it further.</p></div></article>
+<article class="row"><div class="clip" data-clip="ruler"><div class="shot" data-corner><video src="assets/features/ruler.mp4" poster="assets/features/ruler.webp" width="1280" height="884" data-still="5.2" preload="none" muted playsinline controls aria-label="A second ruler slid end to end with the first, then one blue line drawn along both."></video></div></div><div class="say"><h3>Rulers that chain</h3><p>Lay rulers end to end, and one stroke runs along all of them.</p></div></article>
+<article class="row"><div class="clip" data-clip="lasso"><div class="shot" data-corner><video src="assets/features/lasso.mp4" poster="assets/features/lasso.webp" width="1280" height="884" data-still="7.4" preload="none" muted playsinline controls aria-label="A drawing of a cart selected with the lasso, its lines made thicker from the Edit popup."></video></div></div><div class="say"><h3>Circle it, change it</h3><p>Lasso anything on the page, then move it, recolor it or give it a new line, all from where you circled.</p></div></article>
+<article class="row"><div class="clip" data-clip="solve"><div class="shot" data-corner><video src="assets/features/solve.mp4" poster="assets/features/solve.webp" width="1280" height="884" data-still="3.2" preload="none" muted playsinline controls aria-label="Two handwritten equations circled with the lasso, and the Solve popup showing their two answers."></video></div></div><div class="say"><h3>Solve what you wrote</h3><p>Circle an equation in your own handwriting. Notewheel reads it, solves it and puts the answer on the page.</p></div></article>
+<article class="row"><div class="clip" data-clip="recording"><div class="shot" data-corner><video src="assets/features/recording.mp4" poster="assets/features/recording.webp" width="1280" height="884" data-still="6.2" preload="none" muted playsinline controls aria-label="A recording playing while a drawing of a plant draws itself again in time with it."></video></div></div><div class="say"><h3>Hear it as you wrote it</h3><p>Record a lecture while you take notes. Play it back, and your ink comes in again, in time with the words.</p></div></article>
+<article class="row"><div class="clip" data-clip="places"><div class="shot" data-corner><video src="assets/features/places.mp4" poster="assets/features/places.webp" width="1280" height="884" data-still="1.6" preload="none" muted playsinline controls aria-label="The toolbar moving from the top of the note to the bottom, the right and the left."></video></div></div><div class="say"><h3>Put it where your hand is</h3><p>Move the toolbar and the other pills to any side, and fill them with the tools you use.</p></div></article>
+<article class="row"><div class="clip" data-clip="folders"><div class="shot" data-corner><video src="assets/features/folders.mp4" poster="assets/features/folders.webp" width="1280" height="884" data-still="1" preload="none" muted playsinline controls aria-label="A folder in the library changing its color, its icon and its label."></video></div></div><div class="say"><h3>Folders you know at a glance</h3><p>Give each class its color, its icon and its course code.</p></div></article>
+<article class="row"><div class="clip" data-clip="stack"><div class="shot" data-corner><video src="assets/features/stack.mp4" poster="assets/features/stack.webp" width="1280" height="884" data-still="4.6" preload="none" muted playsinline controls aria-label="Three notes selected in the library and dragged together into a folder."></video></div></div><div class="say"><h3>Pick up a whole stack</h3><p>Select a few notes, drag them as one, and drop them into a folder.</p></div></article>
+<article class="row"><div class="clip" data-clip="tabs"><div class="shot" data-corner><video src="assets/features/tabs.mp4" poster="assets/features/tabs.webp" width="1280" height="884" data-still="3" preload="none" muted playsinline controls aria-label="Tabs along the top of a note, switching between notes."></video></div></div><div class="say"><h3>Every note a tab away</h3><p>Keep the notes you’re using open, and switch between them in a tap.</p></div></article>
+<article class="row"><div class="clip" data-clip="split"><div class="shot" data-corner><video src="assets/features/split.mp4" poster="assets/features/split.webp" width="1280" height="884" data-still="4" preload="none" muted playsinline controls aria-label="A tab dragged to the side of the screen, opening a second note beside the first."></video></div></div><div class="say"><h3>Two notes, side by side</h3><p>Drag a tab to the edge, and read one note while you write in the other.</p></div></article>
+<article class="row"><div class="clip" data-clip="link"><div class="shot" data-corner><video src="assets/features/link.mp4" poster="assets/features/link.webp" width="1280" height="884" data-still="2" preload="none" muted playsinline controls aria-label="A link landing on the page as a card with a picture and a title."></video></div></div><div class="say"><h3>Link cards</h3><p>Paste a link, and it lands on the page as a card with its title and picture.</p></div></article>
 </div></div>
     <section class="get" aria-labelledby="get-title">
       <h2 id="get-title">Get Notewheel</h2>
@@ -74,9 +77,15 @@
   <button class="fs-btn glass" id="fs-btn" type="button" aria-label="Open the paper full screen to try it" data-glyph="expand"></button>
 </div>
 
+<script src="js/features.js"></script>
 <script src="js/tool-art.js"></script>
 <script src="js/paper.js"></script>
-<script src="js/playground.js"></script>
+<script src="js/demo-note.js"></script>
+<script src="js/demo-page.js"></script>
+<script src="js/demo-kit.js"></script>
+<script src="js/demo-ui.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/home.js"></script>
 <script src="js/glass.js" onerror="this.remove()"></script>
 </body>
 </html>

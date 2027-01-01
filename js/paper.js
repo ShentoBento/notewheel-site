@@ -579,8 +579,8 @@ function text(t, x, y, w, size, weight, colorName, align, extra) {
 
 // The hero: a large headline and its subhead on the paper, the iPad beside them (under them when the
 // window is narrow), cut off by the sheet, and an inked "try it" with an arrow to the full-screen button at
-// the top right, under the tabs (the user, 2026-12-31). The words and the ink are objects the playground can
-// select; the iPad and the Join button are page elements over the paper (#hero-layer), placed here too.
+// the top right, under the tabs (the user, 2026-12-31). The words and the ink are drawn with
+// the paper; the iPad and the Join button are page elements over the paper (#hero-layer), placed here too.
 const TRY_TOP = 72;                                   // the full-screen button's top, 16 under the tabs
 const IPAD = { ratio: 1355 / 1319, wheel: 0.565 };    // the picture's shape, and where the tool wheel is across it
 P.TRY_TOP = TRY_TOP;
@@ -651,7 +651,6 @@ P.newId = () => nextId++;
 let appearStart = 0;
 P.layoutHero = (animate) => {
   let objs = layoutHero();
-  if (document.body.classList.contains('playing')) objs = objs.filter(o => !o.note);
   for (const o of objs) {
     o.id = nextId++;
     o.x += view.padX; o.y += view.padY;
