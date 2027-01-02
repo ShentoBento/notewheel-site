@@ -4,7 +4,8 @@
 (() => {
 'use strict';
 const D = window.NotewheelDemo;
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
+// D.still: what's placed while it's on goes straight to where it ends, as with Reduce Motion.
+const less = matchMedia('(prefers-reduced-motion: reduce)'), calm = { get matches() { return less.matches || !!D.still; } };
 D.calm = () => calm.matches;
 const el = D.el = (cls, html, tag) => { const e = document.createElement(tag || 'div'); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const NS = 'http://www.w3.org/2000/svg';

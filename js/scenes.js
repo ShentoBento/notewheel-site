@@ -4,7 +4,7 @@
 'use strict';
 const D = window.NotewheelDemo, S = window.NotewheelScenes, { el, icon, svg } = D, { now, put, C } = S, calm = S.calm, INK = window.NotewheelSceneInk;
 const RAD = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), W = S.W;
-const fade = (n, o, d = 0, ms = 240) => { n.style.transition = `opacity ${ms}ms ease ${d}ms`; n.style.opacity = o; n.inert = !o; };
+const fade = (n, o, d = 0, ms = 240) => { n.style.transition = D.still ? 'none' : `opacity ${ms}ms ease ${d}ms`; n.style.opacity = o; n.inert = !o; };
 const canvas = (w, h, cls = '') => { const s = svg('svg', { viewBox: `0 0 ${w} ${h}`, width: w, height: h }); s.setAttribute('class', cls); return s; };
 // Where a popup X, Y at scale z stands at scale q, held at its own point ox, oy: it grows out of there.
 const grown = (X, Y, z, ox, oy, q = z) => ({ x: X + ox * (z - q), y: Y + oy * (z - q), s: q });
@@ -22,7 +22,7 @@ function cellPath(r0, r1, from, to, inset = 0, c = 5, gap = 2.8) {
 }
 const WHEEL = ['#1F1F21', '#8F8F94', '#FFFFFF', '#F54236', '#FF9400', '#FFED40', '#B8EB59', '#4DB04F', '#59C7FA', '#337AFF', '#9457D1', '#F56699'];
 scenes.wheel = {
-  h: 400, cls: 'paper dots', label: 'The tool wheel opening at the tip of a stylus. Choose a tool, a color or a size from it.',
+  h: 400, cls: 'paper dots', label: 'The tool wheel opening at the tip of a stylus. Choose a tool, a color or a size from it.', steps: ['Hold or squeeze your pencil', 'Pick a tool, color or size'],
   build(s) {
     const n = s.wheel = el('sc-wheel'), g = canvas(340, 340); g.setAttribute('viewBox', '-170 -170 340 340'); n.append(g); s.world.append(n);
     const tools = [['pen', 'Pen', '#337AFF'], ['pencil', 'Pencil', '#1F1F21'], ['highlighter', 'Highlighter', '#FFE375'], ['eraser', 'Eraser'], ['lasso', 'Lasso'], ['ruler', 'Ruler']].map(([art, name, c]) => ({ art, name, c, z: 9 }));
@@ -50,7 +50,8 @@ scenes.wheel = {
     const hub = el('sc-hub', null, 'button'); hub.type = 'button'; hub.setAttribute('aria-label', 'Play it again'); hub.onclick = () => this.play(s); S.plate(hub, 30, 'hub'); n.append(hub);
     s.pen = el('sc-pen', null, 'img'); s.pen.src = 'assets/scenes/stylus.webp'; s.pen.alt = ''; s.world.append(s.pen); now(s.pen, { x: 600, y: 600, r: 28 }); n.style.visibility = 'hidden'; s.cells = cells;
   },
-  step(s) { this.play(s); },
+  step(s, i) { if (i) return this.play(s); this.shut(s); put(s.pen, { x: 372, y: 262 }, { spring: [0.5, 1] }); },
+  async shut(s) { const n = s.wheel, run = s.run; if (n.style.visibility === 'hidden') return; n.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.9)' }], { duration: 160, fill: 'forwards' }); await s.wait(150, run); n.getAnimations().forEach(a => a.cancel()); n.style.visibility = 'hidden'; },
   async play(s) {
     const n = s.wheel; s.run++; const run = s.run;
     if (n.style.visibility !== 'hidden') { n.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.9)' }], { duration: 160, fill: 'forwards' }); await s.wait(150, run); n.getAnimations().forEach(a => a.cancel()); n.style.visibility = 'hidden'; put(s.pen, { x: 420, y: 330 }, { spring: [0.5, 1] }); await s.wait(380, run); }
@@ -68,9 +69,9 @@ const BARS = [
 scenes.toolbar = {
   h: 320, cls: 'warm', label: 'A toolbar that changes as you flip through four examples.', steps: ['Everyday notes', 'For lectures', 'For sketching', 'Just the basics'],
   build(s) { s.bar = new S.Bar(s.world, { host: { ...S.host(s.world, 0.84, 118), lift: on => { s.world.style.transition = 'translate .34s ' + D.spring(0.34, 0.9).easing; s.world.style.translate = `0 ${on ? -128 : 0}px`; } } }); now(s.bar.pill, { x: 104, y: 121, w: 352, h: 44, s: 0.9, o: 0 }); },
-  async step(s, i, from) {
+  step(s, i, from) {
     const at = { ...BARS[i], x: 280, y: 143 };
-    if (from < 0) { put(s.bar.pill, { s: 1, o: 1 }, { spring: [0.4, 0.8] }); await s.wait(300); s.bar.to(at, { drawer: 420 }); } else s.bar.to(at);
+    if (from < 0) put(s.bar.pill, { s: 1, o: 1 }); s.bar.to(at);
   },
 };
 
@@ -240,15 +241,15 @@ scenes.graph = {
     s.stage.addEventListener('pointerleave', () => { G.used = false; }); s.home = () => { stop(); live.go(30, 0.5, 0.95); }; s.draw();
   },
   step(s, i, from) {
-    s.A = from < 0 ? { f: () => 0, g: () => 0 } : FN[from]; s.B = FN[i]; s.m = 0; const r = s.win.querySelector('.fl'); r.innerHTML = FN[i].n.map((t, k) => `<div class="eq"><i class="${k ? 'g' : 'f'}"></i>${math(t)}<span>${icon('more', 13)}</span></div>`).join(''); r.animate([{ opacity: 0 }, { opacity: 1 }], 240);
-    const v0 = { ...s.v }, run = s.run, t0 = performance.now(), T = calm() ? 1 : 720; s.home(); if (from < 0) s.wait(700).then(() => s.show(true));
+    s.A = FN[Math.max(0, from)]; s.B = FN[i]; s.m = 0; const r = s.win.querySelector('.fl'); r.innerHTML = FN[i].n.map((t, k) => `<div class="eq"><i class="${k ? 'g' : 'f'}"></i>${math(t)}<span>${icon('more', 13)}</span></div>`).join(''); r.animate([{ opacity: 0 }, { opacity: 1 }], 240);
+    const v0 = { ...s.v }, run = s.run, t0 = performance.now(), T = calm() ? 1 : 720; if (from < 0) { s.A = s.B; s.m = 1; s.v = { ...v0, x: 0.6, y: 0.4 }; s.draw(); return s.show(true); } s.home();
     const f = t => { if (run !== s.run) return; const q = clamp((t - t0) / T, 0, 1), e = 1 - Math.pow(1 - q, 3); s.m = e; s.v.x = v0.x * (1 - e) + 0.6 * e; s.v.y = v0.y * (1 - e) + (i ? -0.6 : 0.4) * e; s.draw(); if (q < 1) requestAnimationFrame(f); }; requestAnimationFrame(f);
   },
 };
 
 // ---------- A recording that replays the page ----------
 scenes.recording = {
-  h: 400, cls: 'paper dots', label: 'A lecture’s recording playing, and the drawing made during it drawing itself again.',
+  h: 400, cls: 'paper dots', label: 'A lecture’s recording playing, and the drawing made during it drawing itself again.', steps: ['A recorded lecture', 'Play it back'],
   build(s) {
     const c = canvas(244, 270, 'sc-water'); c.setAttribute('viewBox', '90 150 1980 2192'); s.world.append(c); const quiet = svg('g', { class: 'quiet' }, c), loud = svg('g', {}, c);
     S.ink(INK.water, [quiet, quiet]); const ps = S.ink(INK.water, [loud, loud]).map((p, i) => { const l = p.getTotalLength() + 2; p.style.strokeDasharray = `${l} ${l}`; return { p, l, a: INK.water[i][1] / 1000, b: Math.max(INK.water[i][2], INK.water[i][1] + 2) / 1000, k: -1 }; });
@@ -260,24 +261,26 @@ scenes.recording = {
     const show = () => { const q = at; for (const o of ps) { const k = clamp((q - o.a) / (o.b - o.a), 0, 1); if (k !== o.k) { o.k = k; o.p.style.strokeDashoffset = o.l * (1 - k); o.p.style.visibility = k ? 'visible' : 'hidden'; } } tr.style.setProperty('--q', q); e1.textContent = time(q * T); e2.textContent = '−' + time(T - q * T); tr.setAttribute('aria-valuenow', Math.round(q * T)); tr.setAttribute('aria-valuetext', time(q * T)); };
     const tick = t => { if (!on) return; if (s.visible !== false) at = Math.min(1, at + Math.min(50, t - last) * rate / 15000); last = t; show(); if (at >= 1) play(false); else requestAnimationFrame(tick); };
     const play = s.playing = v => { if (v === on) return; on = v; pp.innerHTML = on ? '<svg width="21" height="27" viewBox="0 0 21 27"><path fill="currentColor" d="' + D.shape(8.1, 26.6, 1.7, null, .45, .2) + D.shape(8.1, 26.6, 1.7, null, 12.4, .2) + '"/></svg>' : '<svg width="25" height="27" viewBox="0 0 25 27"><path fill="currentColor" stroke="currentColor" stroke-width="2.400" stroke-linejoin="round" d="M3.500 2.800 22.500 13.500 3.500 24.200Z"/></svg>'; pp.setAttribute('aria-label', on ? 'Pause' : 'Play'); if (on) { if (at >= 1) at = 0; last = performance.now(); requestAnimationFrame(tick); } };
-    const hop = d => { at = clamp(at + d, 0, 1); show(); }; add(five('back5'), 'Back 5 seconds', () => hop(-5 / T)); const pp = add('', 'Play', () => play(!on)); add(five('forward5'), 'Forward 5 seconds', () => hop(5 / T)); const RATES = [1, 1.5, 2, 0.5]; let rate = 1; const sp = add('1×', 'Speed', () => { rate = RATES[(RATES.indexOf(rate) + 1) % 4]; sp.textContent = rate + '×'; }); sp.className = 'sp'; on = null; play(false);
+    const hop = d => { at = clamp(at + d, 0, 1); show(); }; add(five('back5'), 'Back 5 seconds', () => hop(-5 / T)); const pp = add('', 'Play', () => on || s.i ? play(!on) : s.go(1)); add(five('forward5'), 'Forward 5 seconds', () => hop(5 / T)); const RATES = [1, 1.5, 2, 0.5]; let rate = 1; const sp = add('1×', 'Speed', () => { rate = RATES[(RATES.indexOf(rate) + 1) % 4]; sp.textContent = rate + '×'; }); sp.className = 'sp'; on = null; play(false);
     let was; const set = e => { const r = tr.getBoundingClientRect(); at = clamp((e.clientX - r.left) / r.width, 0, 1); show(); }; S.drag(s, tr, { start: e => { was = on; play(false); set(e); }, move: (x, y, e) => set(e), end: () => play(was) });
-    tr.addEventListener('keydown', e => { const d = { ArrowLeft: -0.02, ArrowRight: 0.02 }[e.key]; if (d) { e.preventDefault(); hop(d); } }); s.set = v => { at = v; show(); }; show();
+    tr.addEventListener('keydown', e => { const d = { ArrowLeft: -0.02, ArrowRight: 0.02 }[e.key]; if (d) { e.preventDefault(); hop(d); } }); show();
+    // Back to the start: what was drawn fades to what's still to come.
+    let back; s.rewind = () => { play(false); s.ready(); if (!at) return; if (calm()) { at = 0; return show(); } const a = back = loud.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }); a.onfinish = s.ready; }; s.ready = () => { if (!back) return; const a = back; back = null; at = 0; show(); a.cancel(); };
   },
-  step(s) { if (calm()) s.set(0.6); else s.playing(true); },
+  step(s, i) { if (!i) return s.rewind(); s.ready(); s.playing(true); },
 };
 
 // ---------- The lasso's actions, and Edit ----------
 const SZ = [0.2, 0.3, 0.5, 0.7, 0.9, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8], EW = 284, EH = 466, EZ = 0.84;
 scenes.lasso = {
-  h: 424, cls: 'paper dots', label: 'A drawing circled with the lasso, the actions for it, and a popup that changes its lines.', steps: ['Circle it', 'Make it thicker', 'Make it dashed', 'Fill it in'],
+  h: 424, cls: 'paper dots', label: 'A drawing circled with the lasso, the actions for it, and a popup that changes its lines.', steps: ['Draw it', 'Circle it', 'Make it thicker', 'Make it dashed', 'Fill it in'],
   build(s) {
     const c = s.cart = canvas(252, 190, 'sc-cart'); s.world.append(c); s.lines = [['rect', { x: 20, y: 18, width: 128, height: 66 }, 1], ['circle', { cx: 52, cy: 106, r: 20 }, 1], ['circle', { cx: 116, cy: 106, r: 20 }, 1], ['path', { d: 'M164 52C186 57 208 56 232 51M216 38L233 51L219 66' }]].map(([t, a, shut], i) => { const n = svg(t, { ...a, stroke: i === 3 ? C.red : C.black, fill: 'none' }, c); n.shut = shut; return n; });
     s.loop = lasso(s.world, 300, 210, 'M146 10C60 4 8 44 10 102C12 168 64 200 152 200C246 200 292 164 290 98C288 40 232 6 138 13'); now(s.loop, { x: 130, y: 134 });
     s.box = el('sc-sel cart', HANDLES); s.world.append(s.box);
     // The actions bar: 61 high in the app, a cell to an action, and the arrow that opens its second row.
     const bar = s.bar = el('sc-acts', still([['cut', 'Cut'], ['copy', 'Copy'], ['paste', 'Paste'], ['duplicate', 'Duplicate'], ['sliders', 'Edit'], [0, 'Color'], ['trash', 'Delete']]) + `<span class="c more"><i>${icon('up', 13.5)}</i></span>`); s.world.append(bar); S.plate(bar, 30.5, '', () => ({ side: 'b', at: bar.offsetWidth / 2, round: 1 }));
-    const ed = bar.querySelectorAll('.c')[4], eb = el(ed.className, ed.innerHTML, 'button'); eb.type = 'button'; eb.onclick = () => s.go(1); D.press(eb, 1.08); ed.replaceWith(eb);
+    const ed = bar.querySelectorAll('.c')[4], eb = el(ed.className, ed.innerHTML, 'button'); eb.type = 'button'; eb.onclick = () => s.go(2); D.press(eb, 1.08); ed.replaceWith(eb);
     const p = s.pop = el('sc-pop edit'); S.plate(p, 34, '', { side: 'l', at: 262, z: 1.5 }); s.world.append(p); const st = s.st = { w: 1, o: 1, line: 0, fill: 0 }, parts = [];
     const row = (y, name, out) => { const h = el('hd', `<b>${name}</b><span></span>`); h.style.top = y + 'px'; p.append(h); if (out) parts.push(() => { h.lastChild.textContent = out(); }); };
     const press = (to, html, label, key, val, r) => { const b = el('', html, 'button'); b.type = 'button'; b.setAttribute('aria-label', label); b.onclick = () => { st[key] = val; paint(); }; if (r) S.round(b, r); to.append(b); parts.push(() => { b.classList.toggle('on', st[key] === val); b.setAttribute('aria-pressed', st[key] === val); }); return b; };
@@ -287,14 +290,14 @@ scenes.lasso = {
     const three = (y, key, list, pic) => { const t = el('seg'); t.style.top = y + 'px'; S.round(t, 18); p.append(t); list.forEach((v, i) => { const b = press(t, '', v, key, i); b.innerHTML = '<svg class="ring"><path/></svg>' + pic(i); const q = b.firstChild.firstChild; new ResizeObserver(() => q.setAttribute('d', D.shape(b.offsetWidth - 2, b.offsetHeight - 2, 14, null, 1, 1))).observe(b); }); };
     row(233, 'Line'); three(260.5, 'line', ['Solid', 'Dashed', 'Dotted'], i => `<svg width="60" height="4" viewBox="0 0 60 4" overflow="visible"><path d="${['M1 2H59', 'M2.5 2H59.5', 'M1.8 2H60'][i]}" stroke="currentColor" stroke-width="3.6"${['', ' stroke-linecap="round" stroke-dasharray="6.6 10.2"', ' stroke-linecap="round" stroke-dasharray="0 8.1"'][i]}/></svg>`);
     row(320.5, 'Fill'); three(348, 'fill', ['No fill', 'Light fill', 'Full fill'], i => `<svg width="36" height="23" viewBox="0 0 36 23"><path d="${D.shape(32.5, 19.5, 4.5, null, 1.75, 1.75)}" stroke="currentColor" stroke-width="3.5" fill="currentColor" fill-opacity="${[0, 0.28, 1][i]}"/></svg>`);
-    const ab = el('ab', `<svg width="18" height="13.6" viewBox="0 0 18 13.6"><path d="${D.shape(16.5, 12.1, 2.5, null, 0.75, 0.75)}" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Add Box</span>`, 'button'); ab.type = 'button'; S.round(ab, 18); D.press(ab, 1.04); p.append(ab); const frame = svg('path', { d: D.shape(246, 150, 14, null, 3, 1), fill: 'none', stroke: C.blue, 'stroke-width': 3 }, c); frame.setAttribute('class', 'fr'); ab.onclick = () => { s.boxed = true; s.go(0); }; parts.push(() => { frame.style.opacity = st.box ? 1 : 0; });
+    const ab = el('ab', `<svg width="18" height="13.6" viewBox="0 0 18 13.6"><path d="${D.shape(16.5, 12.1, 2.5, null, 0.75, 0.75)}" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Add Box</span>`, 'button'); ab.type = 'button'; S.round(ab, 18); D.press(ab, 1.04); p.append(ab); const frame = svg('path', { d: D.shape(246, 150, 14, null, 3, 1), fill: 'none', stroke: C.blue, 'stroke-width': 3 }, c); frame.setAttribute('class', 'fr'); ab.onclick = () => { s.boxed = true; s.go(1); }; parts.push(() => { frame.style.opacity = st.box ? 1 : 0; });
     const paint = s.paint = () => { parts.forEach(f => f()); const w = Math.max(0.8, st.w * 3.1); for (const n of s.lines) { n.style.strokeWidth = w; n.style.strokeOpacity = st.o; n.style.strokeDasharray = ['none', `${w * 0.5 + 5} ${w * 1.4 + 4}`, `0 ${w * 1.9 + 1}`][st.line]; n.style.fill = n.shut ? C.black : 'none'; n.style.fillOpacity = n.shut ? [0, 0.28, 1][st.fill] * st.o : 0; } };
     now(c, { x: 154, y: 160 }); now(s.box, { x: 162, y: 166, w: 236, h: 140 }); s.box.style.opacity = 0; now(bar, { ...grown(280 - 227 * 0.9, 85, 0.9, 227, 61, 0.09), w: 454, o: 0 }); now(p, { ...grown(308, 16, EZ, 0, 262, EZ * 0.1), w: EW, h: EH, o: 0 }); paint();
   },
   step(s, i, from) {
-    const open = i > 0; if (s.boxed) { s.st.box = true; s.boxed = false; } else Object.assign(s.st, { box: false }, [{ w: 1, o: 1, line: 0, fill: 0 }, { w: 3, line: 0, fill: 0 }, { w: 2, line: 1, fill: 0 }, { w: 2, line: 0, fill: 1 }][i]);
-    const o = { spring: [0.52, 0.88] }, first = from < 0 ? 940 : 0; put(s.cart, { x: open ? 24 : 154 }, o); const b = s.st.box ? 13 : 0; put(s.box, { x: (open ? 32 : 162) - b, y: 166 - b, w: 236 + 2 * b, h: 140 + 2 * b }, o); fade(s.box, 1, first); if (from < 0) s.loop.play(s.wait); else fade(s.loop, 0, 0, 120);
-    s.box.classList.toggle('held', !open); grow(s.bar, 280 - 227 * 0.9, 85, 0.9, 227, 61, !open, open ? 0 : first + 120); s.bar.inert = open;
+    const open = i > 1, on = i > 0; if (s.boxed) { s.st.box = true; s.boxed = false; } else Object.assign(s.st, { box: false }, [{ w: 1, o: 1, line: 0, fill: 0 }, { w: 1, o: 1, line: 0, fill: 0 }, { w: 3, line: 0, fill: 0 }, { w: 2, line: 1, fill: 0 }, { w: 2, line: 0, fill: 1 }][i]);
+    const o = { spring: [0.52, 0.88] }, first = i === 1 && from === 0 ? 940 : 0; put(s.cart, { x: open ? 24 : 154 }, o); const b = s.st.box ? 13 : 0; put(s.box, { x: (open ? 32 : 162) - b, y: 166 - b, w: 236 + 2 * b, h: 140 + 2 * b }, o); fade(s.box, on ? 1 : 0, first); if (first) s.loop.play(s.wait); else fade(s.loop, 0, 0, 120);
+    s.box.classList.toggle('held', !open); grow(s.bar, 280 - 227 * 0.9, 85, 0.9, 227, 61, on && !open, on && !open ? first + 120 : 0); s.bar.inert = open || !on;
     if (open !== (s.pop.at.o === 1)) grow(s.pop, 308, 16, EZ, 0, 262, open, open ? 160 : 0); s.pop.inert = !open; s.wait(open ? 320 : 0).then(s.paint);
   },
 };
@@ -327,7 +330,7 @@ const HOME = { n: 'Home', kids: [
 const WAY = ['School', 'Fall', 'Biology', 'Anatomy', 'Textbooks'], inside = f => f.kids || (f.kids = HUES.map((c, k) => dir(`Part ${k + 1}`, c, '', '')));
 const PAGES = 1343, LEAF = 520, TALL = LEAF * 1.64, STEP = TALL + 10, LAND = 999, STOPS = [1, 2, 3, ...Array.from({ length: 26 }, (_, k) => 50 * (k + 1)), PAGES], nearest = p => STOPS.reduce((a, b) => Math.abs(b - p) < Math.abs(a - p) ? b : a);
 scenes.speed = {
-  h: 400, cls: 'cool', label: 'Folders opening inside folders, then a 1,343-page textbook scrolled to page 1,000.', steps: ['Folders inside folders', 'A 1,343-page textbook'],
+  h: 400, cls: 'cool', label: 'Folders opening inside folders, then a 1,343-page textbook scrolled to page 1,000.', steps: ['Your library', 'Folders inside folders', 'A 1,343-page textbook'],
   build(s) {
     const pad = el('sc-pad'), cut = el('sc-cut'), scr = el('sc-scr'); s.world.append(pad); S.round(cut, 7); pad.append(cut); cut.append(scr);
     const lib = el('sc-lib'), lvs = el('lvs'), heads = el('heads'), path = el('path'), run = el('run'); path.append(run); lib.append(lvs, heads, path); scr.append(lib);
@@ -337,7 +340,7 @@ scenes.speed = {
     let here = [HOME], hist = [], at = -1, lv = null; s.hands = () => { s.touched = true; };
     const back = arrow('back', 'Back', () => { if (at > 0) s.show(hist[--at], true); }), fore = arrow('right', 'Forward', () => { if (at < hist.length - 1) s.show(hist[++at], true); });
     const level = list => { const v = el('lv'); list.forEach((o, k) => { const n = o.p ? noteFile(o) : folder({ ...o, full: inside(o).length ? 1 : 0 }); n.style.left = 33.2 + k % 5 * 146.4 + 'px'; n.style.top = 78 + Math.floor(k / 5) * 196 + (o.p ? 2.7 : 20.5) + 'px'; n.o = o; v.append(n);
-      if (o.p && !o.book) return; n.classList.add('tap'); n.tabIndex = 0; n.setAttribute('role', 'button'); n.setAttribute('aria-label', 'Open ' + o.n); const open = () => { s.hands(); if (o.book) s.go(1); else s.show([...here, o]); }; n.onclick = open; n.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } }; }); return v; };
+      if (o.p && !o.book) return; n.classList.add('tap'); n.tabIndex = 0; n.setAttribute('role', 'button'); n.setAttribute('aria-label', 'Open ' + o.n); const open = () => { s.hands(); if (o.book) s.go(2); else s.show([...here, o]); }; n.onclick = open; n.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } }; }); return v; };
     const head = f => { const h = el('head'); if (f === HOME) { const m = el('sc-mark', '<i class="wheel"></i><img src="assets/wordmark.svg" alt="Notewheel" width="106" height="26">'); S.plate(m, 22); h.append(m); } else { const m = el('mini'); m.append(folderArt(f)); const t = el('sc-here'); t.append(m, el('', f.n, 'b')); t.insertAdjacentHTML('beforeend', icon('down', 12.5, 1.05)); h.append(t); } return h; };
     const chip = (f, k) => { const g = el('bit', k ? icon('right', 11, 1.05) : ''), b = el('chip' + (k ? '' : ' home'), k ? f.n : icon('house', 12, 1) + 'Home', 'button'); b.type = 'button'; b.onclick = () => { s.hands(); if (k < here.length - 1) s.show(here.slice(0, k + 1)); }; if (k) { const c = rgb(f.c); b.style.background = `color-mix(in srgb, ${f.c} 85%, var(--desk))`; b.style.color = luma(c) < 0.6 ? '#FFF' : '#212121'; b.style.boxShadow = `inset 0 0 0 1px rgb(${c.map(v => Math.round(v * 204)).join(' ')})`; } S.round(b, 14); D.press(b, 1.05); g.append(b); g.f = f; return g; };
     // Levels lie side by side, a deeper one to the right; what's above them stays, its words crossing over.
@@ -382,9 +385,9 @@ scenes.speed = {
   },
   async step(s, i, from) {
     s.touched = false; const deep = WAY.length + 1;
-    if (i === 0) {
-      const open = !s.rd.inert; s.close(); s.loose = false; if (calm()) return s.show(s.way(deep - 1), false, true);
-      await s.wait(from < 0 ? 620 : open ? 620 : 120); if (s.touched) return; if (s.where().length > 1) { s.show([HOME]); await s.wait(720); }
+    if (i < 2) {
+      const open = !s.rd.inert; s.close(); s.loose = false; if (!i) { if (s.where().length > 1) s.show([HOME]); return; } if (calm()) return s.show(s.way(deep - 1), false, true);
+      await s.wait(open ? 620 : 120); if (s.touched) return; if (s.where().length > 1) { s.show([HOME]); await s.wait(720); }
       for (let k = 0; k < WAY.length; k++) { if (s.touched) return; const n = s.find(WAY[k]); if (!n) return; D.pop(n.firstChild, 0.9, 0.3, 0.7); await s.wait(110); if (s.touched) return; s.show(s.way(k + 1)); await s.wait(560); }
     } else {
       if (s.where()[s.where().length - 1].n !== 'Textbooks') { s.show(s.way(deep - 1), false, calm()); await s.wait(480); if (s.touched) { s.loose = true; return; } }

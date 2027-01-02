@@ -1,7 +1,7 @@
 // Notewheel site: what the home page's feature scenes are made of (js/scenes.js has the scenes).
 // Each scene is a picture the visitor can flip through: an arrow tab on its right, dots under it. Its parts
 // keep their identity from one state to the next and travel there on springs, so any step can follow any
-// other, mid-motion too. Lengths are the app's points, on a stage 560 wide that scales to fit.
+// other, mid-motion too. Nothing plays by itself: a scene waits, still, for the tab. Lengths are the app's points, on a stage 560 wide that scales to fit.
 (() => {
 'use strict';
 const D = window.NotewheelDemo, { el, icon } = D, root = document.documentElement;
@@ -164,7 +164,18 @@ S.Bar = class {
       if (t.sizes) {
         n.append(el('sc-rule')); const two = el('sc-sec'); n.append(two);
         for (const z of t.sizes) add(two, 'size', `<i class="ringed"></i>${D.dot(t, z, 0.61)}<small>${z}</small>`, z + ' millimeters', z === t.size, () => { t.size = z; });
-      } };
+      } share(); };
+    // Too long for a short toolbar: fewer show and the rest scroll, shared out as the app's ToolDrawerPlan does.
+    const share = () => {
+      const U = 35.2, up = /[lr]/.test(this.side), room = D.longest(conf.items.length * 44 + 1), secs = [...n.querySelectorAll('.sc-sec')], [a, b] = secs, nA = a.children.length; if (!b || (up ? n.offsetHeight : n.offsetWidth) <= room + 0.5) return;
+      const nB = b.children.length, show = (s, k) => { const c = s.children.length; if (k >= c) return; s.classList.add('run'); s.dataset.drag = ''; s.style[up ? 'height' : 'width'] = k * U + 'px';
+        const top = up ? 'scrollTop' : 'scrollLeft', f = () => { s.style.setProperty('--f1', s[top] > 2 ? '3px' : '0px'); s.style.setProperty('--f2', s[top] < (c - k) * U - 2 ? '3px' : '0px'); this.slid = { key: conf.sel + secs.indexOf(s), x: s[top] }; };
+        const i = [...s.children].findIndex(x => x.classList.contains('on')), was = this.slid && this.slid.key === conf.sel + secs.indexOf(s) ? this.slid.x : 0; s[top] = clamp(was, (i - k + 1) * U, i * U); f(); s.addEventListener('scroll', f, { passive: true });
+        s.addEventListener('wheel', e => { if (!up && !e.deltaX) { s.scrollLeft += e.deltaY; e.preventDefault(); } }); };
+      if (t.modes) return show(b, Math.max(2, Math.floor((room - 1 - (up ? a.offsetHeight : a.offsetWidth)) / U + 0.01)));
+      const all = Math.floor((room - 1) / U + 0.01), least = Math.min(nA, nB), most = Math.max(nA, nB); let s = least <= 2 * all / 3 && all - least >= Math.min(most, 2) ? least : Math.floor(all / 2);
+      show(nA <= nB ? a : b, s); show(nA <= nB ? b : a, all - s);
+    };
     const long = () => this.pill.dataset.side && /[lr]/.test(this.side) ? n.offsetHeight : n.offsetWidth;
     if (this.key !== conf.sel) {
       const swap = this.key && this.out.x > 0.5; this.key = conf.sel; fill(); const w = long() || this.span.x;
@@ -188,7 +199,7 @@ S.mount = (row, def) => {
   s.go = (i, first) => {
     if (i === s.i && !s.loose) return; s.loose = false; const from = s.i; s.i = i; s.run++;
     def.step(s, i, from); if (calm() && !first) world.animate([{ opacity: 0.2 }, { opacity: 1 }], 240);
-    if (!n) return; dots.forEach((d, j) => { d.classList.toggle('on', j === i); d.setAttribute('aria-current', j === i ? 'step' : 'false'); });
+    if (!first) clip.classList.remove('fresh'); if (!n) return; dots.forEach((d, j) => { d.classList.toggle('on', j === i); d.setAttribute('aria-current', j === i ? 'step' : 'false'); });
     back.inert = i === 0; back.classList.toggle('off', i === 0);
     const olds = [...cap.children], c = el('', steps[i], 'span'); cap.append(c);
     for (const old of olds) { if (old.going) continue; old.going = true; old.animate([{ opacity: getComputedStyle(old).opacity }, { opacity: 0 }], { duration: 200, fill: 'forwards' }).onfinish = () => old.remove(); } if (olds.length) { c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 80, fill: 'backwards' }); }
@@ -207,7 +218,8 @@ S.mount = (row, def) => {
     stage.addEventListener('pointercancel', () => { p = null; });
     stage.addEventListener('click', e => { if (stage.eat && performance.now() - stage.eat < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
   }
-  s.start = () => { if (s.i < 0) s.go(0, true); };
+  // At rest on its first picture, nothing moving: only the visitor starts a scene (the next tab is blue until they do).
+  s.start = () => { clip.classList.toggle('fresh', n > 1); D.still = true; try { s.go(0, true); } finally { D.still = false; } };
   return s;
 };
 // What a toolbar's settings open in: the scene's own space, z times as large as its points, more of it below.
@@ -222,10 +234,10 @@ S.drag = (s, n, o) => {
 };
 S.begin = defs => {
   // A scene that can't be built (a file that didn't arrive) leaves its words on the page.
-  const all = [...document.querySelectorAll('.row[data-scene]')].map(row => { try { return { row, s: S.mount(row, defs[row.dataset.scene]) }; } catch (e) { console.error(e); row.querySelector('.show').hidden = true; return null; } }).filter(Boolean);
+  const all = [...document.querySelectorAll('.row[data-scene]')].map(row => { try { const s = S.mount(row, defs[row.dataset.scene]); s.start(); return { row, s }; } catch (e) { console.error(e); row.querySelector('.show').hidden = true; return null; } }).filter(Boolean);
   root.classList.add('moves'); document.querySelectorAll('.row[data-scene]').forEach(r => { if (!all.some(a => a.row === r)) r.classList.add('in'); });
   const near = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { near.unobserve(e.target); e.target.classList.add('in'); } }, { threshold: 0.12 });
-  const seen = new IntersectionObserver(es => { for (const e of es) { const a = all.find(a => a.row.querySelector('.clip') === e.target); if (e.isIntersecting && e.intersectionRatio >= 0.5 && a.s.i < 0) setTimeout(a.s.start, calm() ? 0 : 260); a.s.visible = e.isIntersecting; } }, { threshold: [0, 0.5] });
+  const seen = new IntersectionObserver(es => { for (const e of es) { const a = all.find(a => a.row.querySelector('.clip') === e.target); a.s.visible = e.isIntersecting; } });
   for (const a of all) { near.observe(a.row); seen.observe(a.row.querySelector('.clip')); }
   return S.all = all;
 };
