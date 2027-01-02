@@ -192,7 +192,6 @@ body.home .sheet { pointer-events: auto; }
   display: flex; align-items: center; justify-content: center;
   color: var(--text);
   cursor: pointer;
-  will-change: transform;
 }
 .fs-btn svg, .round-btn svg { width: 20px; height: 20px; display: block; }
 

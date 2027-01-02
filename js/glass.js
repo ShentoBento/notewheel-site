@@ -33,7 +33,7 @@
  * 1. The page owns `window.NotewheelPaper`, read every frame glass.js runs:
  *      paperColor, dotColor   CSS color strings (dotColor may carry alpha)
  *      dotSpacing, dotRadius  CSS px. Dots sit at paper points (i·dotSpacing, j·dotSpacing).
- *      offsetX, offsetY       where paper point (0, 0) is, in viewport CSS px, after parallax.
+ *      offsetX, offsetY       where paper point (0, 0) is, in viewport CSS px.
  *                             Make them getters of scrollY (or set them in a scroll listener) so
  *                             they are current when glass.js draws.
  *      scale                  1 for now (paper px → CSS px).

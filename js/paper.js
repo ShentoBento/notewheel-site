@@ -7,12 +7,12 @@
 //
 // Paper coordinates: CSS px at zoom 1, (0, 0) the ink canvas's top left. At zoom 1 and no scroll the
 // window's top left sits at paper (padX, padY), so there's paper to see when zoomed out to `MIN_ZOOM`.
-// On the home page the paper moves at 0.4 of the page's scroll (it lies under the site).
+// On the home page the paper stays still and the sheet scrolls up over it: a phone scrolls the page by itself, and
+// anything moved along from here arrives late, in steps (the user's recording, 2027-01-01).
 (() => {
 'use strict';
 
 const MIN_ZOOM = 1, MAX_ZOOM = 3;
-const PARALLAX = 0.4;
 const MAX_TEX = 4096;              // the ink canvas's longest side, in device px (a WebGL texture's safe size)
 const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif';
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -52,8 +52,6 @@ const view = {
   W: 0, H: 0, dpr: 1,
   PW: 0, PH: 0, padX: 0, padY: 0,
   ox: 0, oy: 0,          // paper (0, 0) in the window at no scroll
-  scroll: 0,             // the page's scroll, for the parallax
-  parallax: true,
 };
 
 const P = window.NotewheelPaper = {
@@ -80,11 +78,10 @@ function occluders() {
   return [{ x: r.left, y: r.top, width: r.width, height: r.height, radii: [34, 34, 0, 0] }];
 }
 
-// Getters of scrollY (glass.js's contract), so they are current whenever glass draws.
+// Getters (glass.js's contract), so they are current whenever glass draws.
 delete P.offsetX; delete P.offsetY;
 Object.defineProperty(P, 'offsetX', { enumerable: true, get: () => view.ox });
-Object.defineProperty(P, 'offsetY', { enumerable: true, get: () => view.oy - lift() });
-function updateOffsets() { view.scroll = window.scrollY; }
+Object.defineProperty(P, 'offsetY', { enumerable: true, get: () => view.oy });
 
 P.toPaper = (x, y) => ({ x: (x - P.offsetX) / P.scale, y: (y - P.offsetY) / P.scale });
 P.toView = (x, y) => ({ x: P.offsetX + x * P.scale, y: P.offsetY + y * P.scale });
@@ -96,29 +93,23 @@ function clampView() {
   view.oy = Math.min(0, Math.max(minY, view.oy));
 }
 function viewChanged() {
-  updateOffsets();
   schedule();
   for (const f of P.listeners) f();
 }
 
-// The paper is drawn once, as tall as it can ever show, and a scroll only moves the picture: no drawing, and nothing to
-// flash while a phone browser's bars come and go. `lift`: how far, on whole device pixels, so its words stay crisp.
-const lift = () => { const d = view.dpr || 1; return view.parallax ? Math.round(Math.max(0, window.scrollY) * PARALLAX * d) / d : 0; };
-P.lift = lift;
+// The paper is drawn once, as tall as it can ever show, and a scroll leaves it alone: nothing to flash while a phone
+// browser's bars come and go. Only the glass is told, for the sheet passing under it.
 P.setScroll = () => {
-  paperC.style.transform = `translate3d(0, ${-lift()}px, 0)`;
-  updateOffsets();
   for (const f of P.listeners) f();
   if (window.NotewheelGlass) window.NotewheelGlass.invalidate();
 };
-P.setParallax = on => { view.parallax = on; viewChanged(); };
 P.zoomTo = (s, cx, cy) => {
   s = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, s));
   if (cx == null) { cx = view.W / 2; cy = view.H / 2; }
   const p = P.toPaper(cx, cy);
   P.scale = s;
   view.ox = cx - p.x * s;
-  view.oy = cy - p.y * s + (view.parallax ? Math.max(0, window.scrollY) * PARALLAX : 0);
+  view.oy = cy - p.y * s;
   clampView();
   viewChanged();
   sharpenLater();
@@ -159,7 +150,6 @@ function size() {
   if (P.scale === 1 || !mid) { view.ox = -view.padX; view.oy = -view.padY; }
   else { view.ox = W / 2 - (mid.x + dx) * P.scale; view.oy = H / 2 - (mid.y + dy) * P.scale; clampView(); }
   sizeInk();
-  updateOffsets();
   return true;
 }
 function sizeInk() {
@@ -594,8 +584,8 @@ function layoutHero() {
     const L = phone ? 24 : Math.max(32, W * 0.07);
     const C = [W - 24 - 22, TRY_TOP + 22];            // the button's middle
     const tw = stacked ? C[0] - 22 - 12 - L : hs * 7.6;
-    const head = text('Your tools, at the tip.', L, 0, tw, hs, 700, 'ink', 'left', { leading: 1.04 });
-    const sub = text('A note-taking app for iPad. Squeeze or hold your pencil, and your tools open around it.', L, 0,
+    const head = text('Notewheel', L, 0, tw, hs, 700, 'ink', 'left', { leading: 1.04 });
+    const sub = text('A note taking app done right.', L, 0,
       stacked ? Math.min(W - L - 24 - 60, 480) : Math.min(W * 0.34, 480), phone ? 18 : 21, 400, 'muted', 'left', { leading: 1.3 });
     const block = head.h + 18 + sub.h + 26 + 48;
     head.y = stacked ? b.top + 10 : b.top + Math.max(8, (b.bottom - b.top - block) * 0.42);
