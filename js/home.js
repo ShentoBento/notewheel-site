@@ -8,10 +8,11 @@ const $ = s => document.querySelector(s), sheet = $('#sheet'), btn = $('#fs-btn'
 let trying = false, frame = 0;
 P.setSheet(sheet); P.start();
 function place() {
-  const up = Math.max(0, scrollY) * 0.4; P.setScroll(scrollY);
-  if (layer) layer.style.transform = `translate3d(0, ${-up.toFixed(1)}px, 0)`;
+  P.setScroll(); const up = P.lift(), top = sheet.getBoundingClientRect().top, off = !trying && top < -1.5 * innerHeight;
+  if (off !== place.off) { place.off = off; for (const n of [$('#paper'), layer]) if (n) n.style.visibility = off ? 'hidden' : ''; }      // long covered by the sheet: nothing to keep ready
+  if (layer) layer.style.transform = `translate3d(0, ${-up}px, 0)`;
   if (!btn) return; const y = P.TRY_TOP - up; btn.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0)`;
-  const on = y > P.TRY_TOP - 14 && sheet.getBoundingClientRect().top > y + 60 && !trying; if (on === btn.on) return; btn.on = on;
+  const on = y > P.TRY_TOP - 14 && top > y + 60 && !trying; if (on === btn.on) return; btn.on = on;
   btn.classList.toggle('glass-hidden', !on); btn.tabIndex = on ? 0 : -1; btn.style.pointerEvents = on ? '' : 'none';
   const s = btn.querySelector('svg'); s && s.animate([{ opacity: on ? 0 : 1 }, { opacity: on ? 1 : 0 }], { duration: 220, fill: 'forwards' });
 }
@@ -31,15 +32,14 @@ function pageNote() {
   for (const o of P.objects) if (o.type === 'text') { const [v, l] = [P.toView(o.x, o.y), P.textLayout(o)]; words(o.text, v.x, v.y, Math.max(o.w, ...l.widths) + 1, l.lines.length * l.lineHeight, o.size, { weight: o.weight, track: o.tracking, lh: o.leading, c: o.color === 'ink' ? '#1D1D1F' : '#6E6E73' }); }
   const go = $('#hero-go .button'), say = $('#hero-go span');
   if (pad && pad.complete && pad.naturalWidth) {
-    const r = pad.getBoundingClientRect(), k = Math.min(2710, r.width * Math.min(3, devicePixelRatio || 1) * 1.5) / r.width, edge = Math.round(96 * k), c = document.createElement('canvas'), g = c.getContext('2d');
-    c.width = Math.round(r.width * k) + 2 * edge; c.height = Math.round(r.height * k) + 2 * edge; g.imageSmoothingQuality = 'high'; g.shadowColor = 'rgba(40,36,28,.24)'; g.shadowBlur = 68 * k; g.shadowOffsetY = 26 * k; g.drawImage(pad, edge, edge, c.width - 2 * edge, c.height - 2 * edge);
+    const r = pad.getBoundingClientRect(), k = Math.min(2710, r.width * Math.min(3, devicePixelRatio || 1) * 1.5) / r.width, u = r.width / 794, edge = Math.round(130 * u * k), c = document.createElement('canvas'), g = c.getContext('2d');
+    c.width = Math.round(r.width * k) + 2 * edge; c.height = Math.round(r.height * k) + 2 * edge; g.imageSmoothingQuality = 'high'; g.shadowColor = 'rgba(40,36,28,.24)'; g.shadowBlur = 68 * u * k; g.shadowOffsetY = 26 * u * k; g.drawImage(pad, edge, edge, c.width - 2 * edge, c.height - 2 * edge);
     objects.push({ t: 'img', img: c, edge, p: box(r.left, r.top, r.width, r.height) });
   }
   if (go && say) {
-    const r = go.getBoundingClientRect(), q = say.getBoundingClientRect(), k = 4, c = document.createElement('canvas'), g = c.getContext('2d'), m = document.createRange(), font = e => parseFloat(getComputedStyle(e).fontSize);
-    c.width = Math.round(r.width * k); c.height = Math.round(r.height * k); g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(); g.beginPath(); g.roundRect(0, 0, c.width, c.height, c.height / 2); g.fill();
-    objects.push({ t: 'img', img: c, gid: 1, p: box(r.left, r.top, r.width, r.height) });
-    m.selectNodeContents(go); const t = [...m.getClientRects()].pop(), f = font(go); words(go.textContent.trim(), t.left, r.top + (r.height - f * 1.2) / 2 + up * f, t.width + 1, f * 1.2, f, { weight: 600, track: -0.01, lh: 1.2, c: '#FFFFFF', gid: 1 });
+    const r = go.getBoundingClientRect(), q = say.getBoundingClientRect(), m = document.createRange(), font = e => parseFloat(getComputedStyle(e).fontSize), f = font(go);
+    m.selectNodeContents(go); const t = [...m.getClientRects()].pop();      // the button is a label: words on a card that takes its color and scales with it
+    words(go.textContent.trim(), r.left, r.top, r.width, r.height, f, { label: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(), pad: [(r.width - t.width) / 2 / f, (r.height / f - 1.2) / 2], weight: 600, track: -0.01, lh: 1.2, c: '#FFFFFF' });
     const z = font(say); words(say.innerText.trim(), q.left, q.top + up * z, q.width + 1, q.height, z, { lh: 1.35, c: '#6E6E73' });
   }
   return { objects, view: { s, x: x0, y: y0 }, clear: Math.min(...objects.filter(o => o.t === 'text').map(o => o.p[1] * s + y0)) };

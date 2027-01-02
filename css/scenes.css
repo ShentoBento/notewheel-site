@@ -19,13 +19,13 @@
 :where(.show) .pg { display: block; position: absolute; left: 0; top: 0; }
 
 /* A floating surface: a continuous outline, its hairline and its shadow */
-:where(.show) .pl { position: absolute; inset: 0; z-index: -1; pointer-events: none; filter: drop-shadow(0 1px 1.5px var(--near)) drop-shadow(0 5px 10px var(--cast)); }
+:where(.show) .pl { position: absolute; inset: 0; z-index: -1; pointer-events: none; } :where(.show) .pl > .sh { position: absolute; inset: 0; box-shadow: 0 1px 3px var(--near), 0 5px 20px var(--cast); }
 :where(.show) .pl > i, :where(.show) .pl > .hair { position: absolute; left: -14px; top: -14px; width: calc(100% + 28px); height: calc(100% + 28px); } :where(.show) .pl > i { background: linear-gradient(var(--d-glass0), var(--d-glass)); }
 :where(.show) .pl .rim { position: absolute; inset: 0; width: 100%; height: 100%; } :where(.show) .pl svg { overflow: visible; fill: none; } :where(.show) .pl .rim path { stroke-width: 2; } :where(.show) .pl .hair path { stroke-width: .7; stroke-opacity: .65; }
 .show .w1 { stop-color: var(--rim); } .show .w0 { stop-color: var(--rim); stop-opacity: 0; } .show .h1 { stop-color: var(--hair1); } .show .h0 { stop-color: var(--hair0); }
-:where(.show) .pl.low > i { background: var(--d-low); } :where(.show) .pl.dark > i { background: var(--bezel); } :where(.show) .pl.dark { filter: drop-shadow(0 10px 18px var(--cast)); }
-:where(.show) .pl.dark svg, :where(.show) .pl.frame .rim, :where(.show) .pl.bare svg, :where(.show) .pl.low .rim { display: none; } :where(.show) .pl.soft { filter: drop-shadow(0 3px 9px rgba(20,24,40,.08)); }
-:where(.show) .pl.frame > i { background: #FFF; } :where(.show) .pl.frame { filter: drop-shadow(0 3px 6px var(--cast)); } .show .pl.frame .h1, .show .pl.frame .h0 { stop-color: rgba(0,0,0,.14); } :where(.show) .pl.bare { filter: drop-shadow(0 1px 2px var(--near)) drop-shadow(0 5px 12px rgba(0,0,0,.2)); }
+:where(.show) .pl.low > i { background: var(--d-low); } :where(.show) .pl.dark > i { background: var(--bezel); } :where(.show) .pl.dark > .sh { box-shadow: 0 10px 36px var(--cast); }
+:where(.show) .pl.dark svg, :where(.show) .pl.frame .rim, :where(.show) .pl.bare svg, :where(.show) .pl.low .rim { display: none; } :where(.show) .pl.soft > .sh { box-shadow: 0 3px 18px rgba(20,24,40,.08); }
+:where(.show) .pl.frame > i { background: #FFF; } :where(.show) .pl.frame > .sh { box-shadow: 0 3px 12px var(--cast); } .show .pl.frame .h1, .show .pl.frame .h0 { stop-color: rgba(0,0,0,.14); } :where(.show) .pl.bare > .sh { box-shadow: 0 1px 4px var(--near), 0 5px 24px rgba(0,0,0,.2); }
 
 /* The arrow tabs, the words and the dots */
 .show .sc-tab { position: absolute; top: calc(50% - 46px); z-index: 3; width: 44px; height: 92px; color: var(--d-ink); }
@@ -137,7 +137,7 @@
 .show .edit .w button { position: relative; width: 28.5px; height: 45px; background: var(--d-field); } :where(.show) .edit .w .dt { position: absolute; left: 3.25px; top: 4px; fill: var(--d-ink); } :where(.show) .edit .w small { position: absolute; left: -6px; right: -6px; top: 28px; text-align: center; font-size: 11px; line-height: 12px; color: var(--d-ink2); } :where(.show) .edit :is(.w, .seg) svg:not(.ring) { position: relative; } .show .edit .w .dt { position: absolute; }
 :where(.show) .edit .seg { left: 16px; right: 16px; height: 42px; padding: 3px; display: flex; gap: 5px; background: var(--d-field); } .show .edit .seg button { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; } :where(.show) .edit .ring { overflow: visible; position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; } :where(.show) .edit .ring path { fill: var(--d-tint); stroke: var(--d-accent); stroke-width: 2; } :where(.show) .edit .on .ring { opacity: 1; }
 .show .edit .ab { left: 16px; right: 16px; top: 408px; height: 42px; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 15px; font-weight: 500; background: var(--d-field); } :where(.show) .sc-cart .fr { transition: opacity .2s ease; }
-:where(.show) .op { left: 16px; right: 16px; top: 188.5px; height: 26.5px; } :where(.show) .op b { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,.06), #000), repeating-conic-gradient(#C3C3C6 0 25%, #E6E6E8 0 50%) 0 0 / 11px 11px; } :where(.show) .op i { position: absolute; left: calc((100% - 20px) * var(--q, 1)); top: -3.3px; width: 20px; height: 33px; filter: drop-shadow(0 0 1.500px rgba(0,0,0,.5)); } :where(.show) .op i svg { display: block; fill: none; stroke: #FFF; stroke-width: 2.7; }
+:where(.show) .op { left: 16px; right: 16px; top: 188.5px; height: 26.5px; } :where(.show) .op b { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,.06), #000), repeating-conic-gradient(#C3C3C6 0 25%, #E6E6E8 0 50%) 0 0 / 11px 11px; } :where(.show) .op i { position: absolute; left: calc((100% - 20px) * var(--q, 1)); top: -3.3px; width: 20px; height: 33px; } .show .op .sh { stroke: rgba(0,0,0,.2); stroke-width: 4.7; } :where(.show) .op i svg { display: block; fill: none; stroke: #FFF; stroke-width: 2.7; }
 :where(.show) .sc-cart { overflow: visible; } :where(.show) .sc-cart * { stroke-linecap: round; stroke-linejoin: round; transition: stroke-width .3s ease, stroke-opacity .2s ease, fill-opacity .25s ease; }
 
 /* The graph, always on its own white card */

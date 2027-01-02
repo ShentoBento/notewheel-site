@@ -41,11 +41,12 @@ S.cross = (n, edge, apply) => {
   n.next = edge; n.want = apply; if (n.away) return; n.away = true;
   const out = slide(n, AWAY[n.edge]); out.onfinish = () => { if (n.fly !== out) return; n.away = false; n.edge = n.next; n.want(true); out.cancel(); n.fly = null; n.style.translate = AWAY[n.edge]; home(); n.style.translate = ''; };
 };
-// A card's or a picture's body: a continuous outline, and its shadow outside it, both following its size.
+// A card's or a picture's body: a continuous outline, and its shadow outside it, both following its size. The shadow is a
+// box's (`em`): a filter would be blurred again at every frame of a scroll in Safari, and a page of them ran at 15 a second.
 const val = r => typeof r === 'function' ? r() : r;
 S.plate = (host, r, cls = '', notch) => {
-  const p = el('pl ' + cls, D.edge(), 'span'), i = p.firstChild; host.prepend(p);
-  const f = () => { const w = host.offsetWidth, h = host.offsetHeight; if (!w || !h) return; const d = typeof notch === 'function' && notch.whole ? notch(w, h) : D.shape(w, h, Math.min(val(r), w / 2, h / 2), val(notch), 14, 14); i.style.clipPath = i.style.webkitClipPath = `path('${d}')`; p.line(d, w, h); };
+  const p = el('pl ' + cls, D.edge(), 'span'), i = p.firstChild, sh = el('sh', '', 'em'); p.append(sh); host.prepend(p);
+  const f = () => { const w = host.offsetWidth, h = host.offsetHeight; if (!w || !h) return; sh.style.borderRadius = Math.min(val(r), w / 2, h / 2) + 'px'; const d = typeof notch === 'function' && notch.whole ? notch(w, h) : D.shape(w, h, Math.min(val(r), w / 2, h / 2), val(notch), 14, 14); i.style.clipPath = i.style.webkitClipPath = `path('${d}')`; p.line(d, w, h); };
   p.line = D.edging(p); new ResizeObserver(f).observe(host); f(); p.refit = f; return p;
 };
 // The app's page label (ScrollLabelTag): a pill whose end toward the scroll bar is drawn to a point.

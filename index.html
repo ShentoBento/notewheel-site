@@ -21,8 +21,9 @@
 <script src="js/site.js"></script>
 </head>
 <body class="home">
-<canvas id="paper" role="img" aria-label="Dotted paper holding Notewheel's name and headline. The full-screen button opens it to draw on."></canvas>
+<div id="paper-pin"><canvas id="paper" role="img" aria-label="Dotted paper holding Notewheel's name and headline. The full-screen button opens it to draw on."></canvas></div>
 <div id="hero-layer">
+  <img id="hero-shade" src="assets/hero-shade.webp" width="458" height="449" alt="">
   <img id="hero-ipad" src="assets/hero-ipad.webp" srcset="assets/hero-ipad.webp 1355w, assets/hero-ipad@2x.webp 2710w" sizes="(max-width: 760px) 110vw, 62vw" width="1355" height="1319" alt="Notewheel on an iPad: handwritten lecture notes, with the tool wheel open around the pencil's tip." fetchpriority="high">
   <div id="hero-go"><a class="button" data-corner href="https://forms.gle/JRx1Uc7jgsbWBPpU8">Join the beta</a><span>Free during the beta.<br>iPadOS 18 or later.</span></div>
 </div>

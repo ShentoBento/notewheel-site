@@ -208,7 +208,7 @@ const chips = (list, now, set, cls = '') => { const r = el('d-chips ' + cls); co
 D.chips = chips;
 // The opacity bar: checkers to ink, a white-rimmed knob.
 D.opacityBar = (c, a, min, set) => {
-  const b = el('d-op', '<div class="track"><i></i></div><div class="knob"><svg width="20" height="34"><path d="' + D.shape(17.3, 31.3, 4, null, 1.35, 1.35) + '"/></svg></div>'), [tr, k] = b.children; b.tabIndex = 0; b.setAttribute('role', 'slider'); b.setAttribute('aria-label', 'Opacity'); b.setAttribute('aria-valuemin', min * 100); b.setAttribute('aria-valuemax', 100);
+  const b = el('d-op', '<div class="track"><i></i></div><div class="knob"><svg width="20" height="34">' + ['<path class="sh" ', '<path '].map(k => k + 'd="' + D.shape(17.3, 31.3, 4, null, 1.35, 1.35) + '"/>').join('') + '</svg></div>'), [tr, k] = b.children; b.tabIndex = 0; b.setAttribute('role', 'slider'); b.setAttribute('aria-label', 'Opacity'); b.setAttribute('aria-valuemin', min * 100); b.setAttribute('aria-valuemax', 100);
   D.clip(tr, 9); tr.firstChild.style.background = `linear-gradient(90deg, transparent, ${c})`;
   const put = v => { a = Math.max(min, Math.min(1, v)); k.style.left = `calc(${(a - min) / (1 - min)} * (100% - 20px))`; b.setAttribute('aria-valuenow', Math.round(a * 100)); };
   const at = e => { const r = b.getBoundingClientRect(); put(min + (1 - min) * (e.clientX - r.left - 10) / (r.width - 20)); set(a, false); };

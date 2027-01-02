@@ -96,11 +96,12 @@ img { max-width: 100%; }
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
 h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; }
-p { text-wrap: pretty; }
+/* Not `pretty`: Safari ends every line early to even them out, which leaves a gap on the right of the text. */
 
 /* ---------- Layers (glass.js's order): paper, glass overlay, the page, the chrome ---------- */
-#paper { position: fixed; left: 0; top: 0; display: block; }
-#paper { z-index: -2; }
+/* The box is pinned, never the canvas: Safari shows a canvas that is itself `fixed` soft, whatever its resolution. */
+#paper-pin { position: fixed; left: 0; top: 0; z-index: -2; }
+#paper { position: absolute; left: 0; top: 0; display: block; }
 #glass-overlay { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
 .page { position: relative; z-index: 2; }
 #chrome { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
@@ -164,7 +165,7 @@ p { text-wrap: pretty; }
   min-height: 60vh;
   overflow-x: clip;   /* the films' stylus leans past a phone's edge */
 }
-.sheet > .corner-bg > span { background: var(--bg) !important; }   /* follows the theme */
+.sheet > .corner-bg > span, .sheet > .corner-rest { background: var(--bg) !important; }   /* follows the theme */
 .sheet-head { max-width: 980px; margin: 0 auto; text-align: center; }
 .sheet-head h2 {
   margin: 0; font-size: clamp(30px, 4.2vw, 48px); line-height: 1.08; letter-spacing: -0.025em; font-weight: 700;
@@ -174,7 +175,9 @@ p { text-wrap: pretty; }
 /* The iPad and the Join button: over the paper, under the glass and the sheet. paper.js places them. */
 #hero-layer { position: fixed; inset: 0; z-index: 0; pointer-events: none; transition: opacity 0.3s ease, visibility 0s; animation: hero-in 0.7s ease 0.25s backwards; }
 @keyframes hero-in { from { opacity: 0; } }
-#hero-ipad { position: absolute; max-width: none; height: auto; filter: drop-shadow(0 26px 34px rgba(40, 36, 28, 0.24)); }
+#hero-ipad { position: absolute; max-width: none; height: auto; }
+/* Its shadow is a picture too, as soft as a 34 px blur at 794 wide: a live one is blurred again at every frame of a scroll. */
+#hero-shade { position: absolute; max-width: none; height: auto; }
 #hero-go { position: absolute; display: flex; align-items: center; gap: 16px; color: var(--text-2); font-size: 14px; line-height: 1.35; }
 #hero-go .button { flex: none; pointer-events: auto; }
 /* The hero's empty space lets a click through to them. */
@@ -206,7 +209,7 @@ body.home .sheet { pointer-events: auto; }
 :where(.rows) .row:nth-child(even) { grid-template-columns: 1fr 1.55fr; }
 :where(.rows) .row:nth-child(even) .show { order: 2; }
 :where(.rows) .row h3 { margin: 0; font-size: clamp(26px, 2.8vw, 38px); line-height: 1.1; letter-spacing: -0.022em; font-weight: 700; text-wrap: balance; }
-:where(.rows) .row p { margin: 12px 0 0; font-size: clamp(17px, 1.45vw, 20px); color: var(--text-2); max-width: 26em; text-wrap: pretty; }
+:where(.rows) .row p { margin: 12px 0 0; font-size: clamp(17px, 1.45vw, 20px); color: var(--text-2); max-width: 26em; }
 @media (max-width: 759px) {
   :where(.rows) .row, :where(.rows) .row:nth-child(even) { grid-template-columns: 1fr; gap: 20px; }
   :where(.rows) .row:nth-child(even) .show { order: 0; }

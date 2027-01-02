@@ -11,7 +11,7 @@
 (() => {
 'use strict';
 
-const MIN_ZOOM = 0.75, MAX_ZOOM = 3;
+const MIN_ZOOM = 1, MAX_ZOOM = 3;
 const PARALLAX = 0.4;
 const MAX_TEX = 4096;              // the ink canvas's longest side, in device px (a WebGL texture's safe size)
 const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif';
@@ -83,7 +83,7 @@ function occluders() {
 // Getters of scrollY (glass.js's contract), so they are current whenever glass draws.
 delete P.offsetX; delete P.offsetY;
 Object.defineProperty(P, 'offsetX', { enumerable: true, get: () => view.ox });
-Object.defineProperty(P, 'offsetY', { enumerable: true, get: () => view.oy - (view.parallax ? Math.max(0, window.scrollY) * PARALLAX : 0) });
+Object.defineProperty(P, 'offsetY', { enumerable: true, get: () => view.oy - lift() });
 function updateOffsets() { view.scroll = window.scrollY; }
 
 P.toPaper = (x, y) => ({ x: (x - P.offsetX) / P.scale, y: (y - P.offsetY) / P.scale });
@@ -101,7 +101,16 @@ function viewChanged() {
   for (const f of P.listeners) f();
 }
 
-P.setScroll = () => { viewChanged(); };
+// The paper is drawn once, as tall as it can ever show, and a scroll only moves the picture: no drawing, and nothing to
+// flash while a phone browser's bars come and go. `lift`: how far, on whole device pixels, so its words stay crisp.
+const lift = () => { const d = view.dpr || 1; return view.parallax ? Math.round(Math.max(0, window.scrollY) * PARALLAX * d) / d : 0; };
+P.lift = lift;
+P.setScroll = () => {
+  paperC.style.transform = `translate3d(0, ${-lift()}px, 0)`;
+  updateOffsets();
+  for (const f of P.listeners) f();
+  if (window.NotewheelGlass) window.NotewheelGlass.invalidate();
+};
 P.setParallax = on => { view.parallax = on; viewChanged(); };
 P.zoomTo = (s, cx, cy) => {
   s = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, s));
@@ -123,9 +132,17 @@ P.resetView = () => {
 };
 
 // ---------- Sizes ----------
+// On a phone or an iPad the window grows and shrinks as the browser's bars slide. The paper takes the tallest it can be, and
+// keeps it until the width changes.
+const touch = matchMedia('(pointer: coarse)');
+function tallest(W) {
+  const H = window.innerHeight; if (!touch.matches) return H;
+  const a = Math.min(screen.width, screen.height), b = Math.max(screen.width, screen.height), full = W === a ? b : W === b ? a : 0;
+  return Math.max(H, full, W === view.W ? view.H : 0);
+}
 function size() {
-  const W = document.documentElement.clientWidth, H = window.innerHeight;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = document.documentElement.clientWidth, H = tallest(W);
+  const dpr = Math.min(window.devicePixelRatio || 1, W < 1000 ? 3 : 2);
   const changed = W !== view.W || H !== view.H || dpr !== view.dpr;
   if (!changed && paperC.width) return false;
   // Keep the paper point at the window's middle in the middle.
@@ -438,32 +455,19 @@ function dotPattern() {
   const pat = dotTile._pat;
   const k = step / dotTile.width;
   const half = step / 2;
-  if (pat.setTransform) pat.setTransform(new DOMMatrix([k, 0, 0, k, P.offsetX * view.dpr - half, P.offsetY * view.dpr - half]));
+  if (pat.setTransform) pat.setTransform(new DOMMatrix([k, 0, 0, k, view.ox * view.dpr - half, view.oy * view.dpr - half]));
   return pat;
 }
 
 function render() {
   frame = 0;
   renderInk();
-  // How far down the paper shows: the sheet covers the rest.
-  let bottom = view.H;
-  if (sheetEl) {
-    const top = sheetEl.getBoundingClientRect().top;
-    bottom = Math.min(view.H, Math.max(0, top + 40));
-  }
+  const d = view.dpr, w = paperC.width, h = paperC.height;
   pctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (bottom <= 0) { if (window.NotewheelGlass) window.NotewheelGlass.invalidate(); return; }
-  const hpx = Math.min(paperC.height, Math.ceil(bottom * view.dpr));
-  pctx.fillStyle = P.paperColor;
-  pctx.fillRect(0, 0, paperC.width, hpx);
-  pctx.fillStyle = dotPattern();
-  pctx.fillRect(0, 0, paperC.width, hpx);
-  pctx.save();
-  pctx.beginPath(); pctx.rect(0, 0, paperC.width, hpx); pctx.clip();
-  const d = view.dpr;
+  pctx.fillStyle = P.paperColor; pctx.fillRect(0, 0, w, h);
+  pctx.fillStyle = dotPattern(); pctx.fillRect(0, 0, w, h);
   pctx.imageSmoothingQuality = 'high';
-  pctx.drawImage(inkCanvas, P.offsetX * d, P.offsetY * d, view.PW * P.scale * d, view.PH * P.scale * d);
-  pctx.restore();
+  pctx.drawImage(inkCanvas, view.ox * d, view.oy * d, view.PW * P.scale * d, view.PH * P.scale * d);
   for (const f of afterRender) f();
   if (window.NotewheelGlass) window.NotewheelGlass.invalidate();
 }
@@ -631,7 +635,9 @@ function placeHeroLayer(W, sheetTop, L, y, stacked) {
     most = (sheetTop - top) / 0.62 * IPAD.ratio;
   const w = Math.max(stacked ? 320 : 480, Math.min(W * (stacked ? 1.5 : 0.62), most));
   pad.style.width = w + 'px'; pad.style.top = top + 'px';
-  pad.style.left = (stacked ? W * 0.6 - w * IPAD.wheel : W - w * 0.96) + 'px';
+  const left = stacked ? W * 0.6 - w * IPAD.wheel : W - w * 0.96, shade = document.getElementById('hero-shade');
+  pad.style.left = left + 'px';
+  if (shade) { shade.style.width = w * 1.35424 + 'px'; shade.style.left = left - w * 0.17712 + 'px'; shade.style.top = top - w / IPAD.ratio * 0.14832 + 'px'; }
 }
 // The "try it" note goes as the paper opens: it points at a button that isn't there then.
 P.dropNotes = () => {
@@ -701,19 +707,21 @@ P.snapshot = () => JSON.stringify(P.objects, (k, v) => (k[0] === '_' || k === 'a
 P.restore = s => { P.objects = JSON.parse(s); for (const o of P.objects) nextId = Math.max(nextId, o.id + 1); P.invalidate(null); };
 
 // ---------- Start ----------
-let resizeFrame = 0;
+// Drawn again in the same turn: a canvas given a new size is blank until it is.
+let heroW = 0;
+function holdHero() {   // the sheet stays where it is while the bars slide
+  const hero = document.getElementById('hero'), W = document.documentElement.clientWidth; if (!hero || !touch.matches || W === heroW) return;
+  heroW = W; hero.style.height = ''; hero.style.height = hero.getBoundingClientRect().height + 'px';
+}
 addEventListener('resize', () => {
-  cancelAnimationFrame(resizeFrame);
-  resizeFrame = requestAnimationFrame(() => {
-    if (size()) {
-      if (!P.edited) { const animating = P.objects.some(o => o.appear); P.layoutHero(false); if (animating) P.finishAppear(); }
-      P.invalidate(null);
-      viewChanged();
-    }
-  });
+  holdHero();
+  if (!size()) return;
+  if (!P.edited) { const animating = P.objects.some(o => o.appear); P.layoutHero(false); if (animating) P.finishAppear(); }
+  P.invalidate(null); P.setScroll();
+  cancelAnimationFrame(frame); render();
 });
 P.start = () => {
-  size();
+  holdHero(); size();
   readTheme();
   P.layoutHero(true);
   viewChanged();

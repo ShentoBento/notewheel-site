@@ -1019,6 +1019,9 @@
     return initGLResources();
   }
   function resizeOverlay() {
+    // As tall as the paper keeps itself: a new size wipes a canvas, and a phone browser's bars would do it every frame.
+    var Pv = W.NotewheelPaper && W.NotewheelPaper.view, tall = Pv && Pv.H ? Pv.H + 'px' : '';
+    if (overlay.style.height !== tall) overlay.style.height = tall;
     var cw = overlay.clientWidth || W.innerWidth, ch = overlay.clientHeight || W.innerHeight;
     var dpr = Math.min(W.devicePixelRatio || 1, MAX_DPR);
     var bw = Math.round(cw * dpr), bh = Math.round(ch * dpr);
@@ -1179,6 +1182,7 @@
       syncInk(Pp);
       var paper = Pp ? [Pp.offsetX || 0, Pp.offsetY || 0, Pp.dotSpacing || 24, Pp.dotRadius || 1.3, Pp.scale || 1, Pp.paperColor || '#FBFAF7', Pp.dotColor || '#C4CAD3'] : [0, 0, 24, 1.3, 1, '#FBFAF7', '#C4CAD3'];
       key += paper.join(',') + '|' + view.w + 'x' + view.h + '@' + view.dpr + '|' + (inkState.ok ? inkState.version : -1);
+      if (!drawList.length) key = 'none';      // nothing on the paper: clear it once, then leave it be
       if (key !== lastDrawKey) {
         lastDrawKey = key;
         busy = true;

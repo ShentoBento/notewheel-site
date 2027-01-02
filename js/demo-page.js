@@ -123,7 +123,7 @@ D.with = (o, more) => { const n = { ...o, ...more }; delete n._path; delete n._l
 D.mapped = (o, m, k = 1) => {
   const p = new Array(o.p.length);
   for (let i = 0; i < p.length; i += 2) { const x = o.p[i], y = o.p[i + 1]; p[i] = m[0] * x + m[2] * y + m[4]; p[i + 1] = m[1] * x + m[3] * y + m[5]; }
-  return D.with(o, { p, ...(o.w ? { w: o.w * k } : {}), ...(o.size ? { size: o.size * k } : {}) });
+  return D.with(o, { p, ...(o.w ? { w: o.w * k } : {}), ...(o.size ? { size: o.size * k, z: (o.z || 1) * k } : {}), ...(o.given ? { given: o.given * k } : {}) });
 };
 D.mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
 
@@ -160,12 +160,15 @@ const NIGHT = { '#1F1F21': '#F2F2F7', '#1D1D1F': '#F2F2F7', '#000000': '#F2F2F7'
 D.shown = c => D.root && D.dark() && NIGHT[c] || c;
 D.FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif';
 // A text box: its type in points at 100%, so the letters are the ones a page shows at that size.
-const type = (g, o) => { const px = o.size * D.unit; g.font = `${o.weight || 400} ${px}px ${D.FONT}`; if ('letterSpacing' in g) g.letterSpacing = (o.track || 0) * px + 'px'; };
+// `z`: how far it has been scaled with a selection. The letters are set at the size they had and drawn larger or smaller, so
+// lines break where they did (a system font spaces its letters by their size).
+const set = o => o.size / (o.z || 1);
+const type = (g, o) => { const px = set(o) * D.unit; g.textAlign = 'left'; g.font = `${o.weight || 400} ${px}px ${D.FONT}`; if ('letterSpacing' in g) g.letterSpacing = (o.track || 0) * px + 'px'; };
 D.lead = o => o.lh || 1.2;
 D.base = o => o.lh ? (o.lh - 1) / 2 + 0.817 : 0.95;      // a line's baseline, in its size
 D.lines = (g, o) => {
   if (o._lines) return o._lines;
-  const w = Math.hypot(o.p[2] - o.p[0], o.p[3] - o.p[1]) * (o.card ? 0.84 : 1) * D.unit + 0.5, out = [];
+  const w = o.label ? 1e9 : Math.hypot(o.p[2] - o.p[0], o.p[3] - o.p[1]) / (o.z || 1) * (o.card ? 0.84 : 1) * D.unit + 0.5, out = [];      // a label's lines never wrap
   g.save(); type(g, o);
   for (const para of o.str.split('\n')) {
     let line = '';
@@ -174,6 +177,17 @@ D.lines = (g, o) => {
   }
   g.restore();
   return o._lines = out;
+};
+// How wide its longest line is, in millimeters.
+D.wordsWide = (g, o) => { g.save(); type(g, o); const w = Math.max(...D.lines(g, o).map(l => g.measureText(l.trimEnd()).width)) / D.unit * (o.z || 1); g.restore(); return w; };
+// A new color. A label's card takes it, its words white, or a deep shade on a light card; a sticky note's card a soft one. Pictures have none.
+const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255), hex = v => '#' + v.map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join('').toUpperCase();
+D.colorOf = o => o.label || o.card || o.c;
+D.recolored = (o, c) => {
+  if (!D.colorOf(o)) return o; const v = rgb(c);
+  if (o.label) { const [r, g, b] = v.map(x => x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4)); return D.with(o, { label: c, c: 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.5 ? '#FFFFFF' : hex(v.map(x => x * 0.35)) }); }
+  if (o.card) return D.with(o, { card: 0.299 * v[0] + 0.587 * v[1] + 0.114 * v[2] >= 0.82 ? c : hex(v.map(x => x + (1 - x) * 0.6)) });
+  return D.with(o, { c: o.hl ? D.pale(c) : c });
 };
 D.draw = (g, o) => {
   if (o.hide) return;
@@ -192,8 +206,10 @@ D.draw = (g, o) => {
       g.save(); g.shadowColor = 'rgba(0,0,0,.16)'; g.shadowBlur = 1.8 * k; g.shadowOffsetY = 0.35 * k; g.fillStyle = o.card; g.fill(new Path2D(D.shape(w, h, Math.min(7, w * 0.09)))); g.restore();
       g.translate(w * 0.08, w * 0.08);
     }
-    g.fillStyle = D.shown(o.c); g.textBaseline = 'alphabetic'; g.scale(1 / D.unit, 1 / D.unit); type(g, o);
-    D.lines(g, o).forEach((l, i) => g.fillText(l.trimEnd(), 0, (i * D.lead(o) + D.base(o)) * o.size * D.unit));
+    let mid = 0;
+    if (o.label) { const w = Math.hypot(p[2] - p[0], p[3] - p[1]), h = Math.hypot(p[4] - p[0], p[5] - p[1]); g.fillStyle = o.label; g.fill(new Path2D(D.shape(w, h, h / 2))); mid = w / 2; g.translate(0, (h - D.lines(g, o).length * D.lead(o) * o.size) / 2 + 0.038 * o.size); }
+    const k = (o.z || 1) / D.unit; g.fillStyle = o.label ? o.c : D.shown(o.c); g.textBaseline = 'alphabetic'; g.scale(k, k); type(g, o);
+    D.lines(g, o).forEach((l, i) => { l = l.trimEnd(); g.fillText(l, mid ? mid / k - g.measureText(l).width / 2 : 0, (i * D.lead(o) + D.base(o)) * set(o) * D.unit); });
   } else if (((o.hl && !o.round) || o.nib) && o.t === 'ink') { g.fillStyle = D.shown(o.c); g.fill(P); }
   else {
     if (o.fill) { g.save(); g.globalAlpha *= o.fill === 1 ? 0.25 : 1; g.fillStyle = D.shown(o.c); g.fill(P); g.restore(); }

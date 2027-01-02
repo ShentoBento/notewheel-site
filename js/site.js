@@ -117,6 +117,8 @@ function checkCorners(root) {
     const w = el.offsetWidth, h = el.offsetHeight;
     if (el instanceof SVGElement && el.ownerSVGElement) continue;   // a border radius does nothing there
     if (r.every(v => v >= Math.min(w, h) / 2 - 0.5)) continue;
+    // A layer that draws nothing but a blurred shadow, behind a plate that is cut right (`.sh`).
+    if (el.classList.contains('sh') && !el.childNodes.length && cs.backgroundColor === 'rgba(0, 0, 0, 0)' && cs.backgroundImage === 'none' && cs.borderTopWidth === '0px') continue;
     const clipped = n => { const c = getComputedStyle(n); return /^path\(/.test(c.clipPath) || /^path\(/.test(c.webkitClipPath || ''); };
     if (clipped(el)) continue;
     // With a shadow, corners.js clips a generated background layer instead (data-corner-shadow).

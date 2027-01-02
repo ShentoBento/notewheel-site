@@ -132,8 +132,8 @@ body.demo-moving .page { z-index: 101; }   /* the sheet slides away over it */
 :is(#demo, .dd) .d-sw .sq { position: absolute; left: -4px; top: -4px; width: 36.6px; height: 36.6px; fill: none; stroke: var(--d-accent); stroke-width: 2; visibility: hidden; } :is(#demo, .dd) .d-sw.on .sq { visibility: visible; }
 :is(#demo, .dd) .d-op { position: relative; height: 34px; margin: -4px 0; cursor: default; touch-action: none; }
 :is(#demo, .dd) .d-op .track { position: absolute; left: 0; right: 0; top: 4px; height: 26px; background: repeating-conic-gradient(var(--d-strong) 0 25%, var(--d-raised) 0 50%) 0 0 / 12px 12px; } :is(#demo, .dd) .d-op .track i { position: absolute; inset: 0; }
-:is(#demo, .dd) .d-op .knob { position: absolute; top: 0; width: 20px; height: 34px; filter: drop-shadow(0 0 1.500px rgba(0,0,0,.5)); transition: scale .2s ease; } :is(#demo, .dd) .d-op.held .knob { scale: 1.14; }
-:is(#demo, .dd) .d-op .knob svg { display: block; fill: none; stroke: #FFF; stroke-width: 2.7; }
+:is(#demo, .dd) .d-op .knob { position: absolute; top: 0; width: 20px; height: 34px; transition: scale .2s ease; } :is(#demo, .dd) .d-op.held .knob { scale: 1.14; }
+:is(#demo, .dd) .d-op .knob svg { display: block; overflow: visible; fill: none; stroke: #FFF; stroke-width: 2.7; } :is(#demo, .dd) .d-op .knob .sh { stroke: rgba(0,0,0,.2); stroke-width: 4.7; }
 :is(#demo, .dd) .d-slider { position: relative; height: 28px; touch-action: none; }
 :is(#demo, .dd) .d-slider .tr { position: absolute; left: 0; right: 0; top: 11px; height: 6px; background: var(--d-strong); } :is(#demo, .dd) .d-slider .tr i { position: absolute; inset: 0; right: auto; width: calc(13px + var(--q) * (100% - 26px)); background: var(--d-accent); }
 :is(#demo, .dd) .d-slider .kn { position: absolute; top: 2px; left: calc(var(--q) * (100% - 38px)); width: 38px; height: 24px; border-radius: 12px; background: #fff; box-shadow: 0 1px 5px rgba(0,0,0,.25); }

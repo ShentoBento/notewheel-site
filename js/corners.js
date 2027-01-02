@@ -147,7 +147,7 @@
   function path(w, h, r, opts) { return toD(commands(w, h, r, opts)); }
 
   // ── DOM helpers ─────────────────────────────────────────────────────────────────────────────
-  var tracked = new Map();
+  var tracked = new Map(), STRIP = 160;
   var ro = window.ResizeObserver ? new ResizeObserver(function (entries) {
     for (var i = 0; i < entries.length; i++) {
       var st = tracked.get(entries[i].target);
@@ -180,7 +180,11 @@
 
   function update(st) {
     if (!st.w || !st.h) return;
-    var d = 'path("' + path(st.w, st.h, st.r) + '")';
+    // Only the top is round on something tall (a sheet as long as its page): a short strip has the corners and the shadow,
+    // a plain square fill the rest. A clip and a filter over the whole would be a picture of the whole page.
+    var strip = st.fill && !st.r[2] && !st.r[3] && st.h > 2 * STRIP;
+    if (st.rest) { st.rest.style.display = strip ? '' : 'none'; st.wrap.style.bottom = strip ? 'auto' : '0'; st.wrap.style.height = strip ? STRIP + 'px' : ''; }
+    var d = 'path("' + path(st.w, strip ? STRIP : st.h, st.r) + '")';
     if (d === st.d) return;
     st.d = d;
     var target = st.fill || st.el;
@@ -209,8 +213,12 @@
       fill.style.cssText = 'position:absolute;left:0;top:0;right:0;bottom:0;';
       wrap.appendChild(fill);
       el.insertBefore(wrap, el.firstChild);
+      var rest = document.createElement('span');
+      rest.className = 'corner-rest'; rest.setAttribute('aria-hidden', 'true');
+      rest.style.cssText = 'position:absolute;left:0;top:' + (STRIP - 1) + 'px;right:0;bottom:0;z-index:-1;pointer-events:none;display:none;';
+      wrap.after(rest);
       st.saved = { bg: el.style.background, iso: el.style.isolation, pos: el.style.position, bs: el.style.boxShadow };
-      st.wrap = wrap; st.fill = fill;
+      st.wrap = wrap; st.fill = fill; st.rest = rest;
       syncBg(st);
       el.style.boxShadow = 'none';
       el.style.isolation = 'isolate';
@@ -227,6 +235,7 @@
     var cs = getComputedStyle(el);
     st.fill.style.backgroundColor = cs.backgroundColor;
     st.fill.style.backgroundImage = cs.backgroundImage;
+    st.rest.style.backgroundColor = cs.backgroundColor;
     el.style.background = 'transparent';
   }
   function onTheme() { tracked.forEach(function (st) { if (st.wrap) syncBg(st); }); }
@@ -242,7 +251,7 @@
     el.style.removeProperty('clip-path');
     el.style.removeProperty('-webkit-clip-path');
     if (st.wrap) {
-      st.wrap.remove();
+      st.wrap.remove(); st.rest.remove();
       el.style.background = st.saved.bg; el.style.isolation = st.saved.iso;
       el.style.position = st.saved.pos; el.style.boxShadow = st.saved.bs;
     }
